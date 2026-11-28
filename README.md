@@ -1,125 +1,110 @@
 # Stecknadel
 
-Stecknadel puts the right GPS position into your travel photos. It takes the location history your phone recorded during the trip and works out where each photo was taken. (Stecknadel is German for a pin.)
-
-![The map with every photo of a trip from San Francisco to Seoul placed on it](docs/screenshots/map.png)
+Stecknadel puts the right GPS position into your travel photos. It takes the location history your phone recorded during a trip and works out where each photo was taken. Stecknadel is German for a pin.
 
 It works in four steps:
 
 1. Open a folder of photos.
-2. Load your track: a GPX file, or your history from a Dawarich server.
+2. Load the track of the trip: a GPX file, or your history from a Dawarich server.
 3. Check that each camera's clock is set to the right time zone. Stecknadel suggests the zones from the track.
-4. Look at the map, fix the photos that need it, and click **Write**.
+4. Look at the map, fix the photos that need it, then click **Write**.
 
 Every position comes from ExifTool, the standard tool for photo metadata. The map shows exactly what ExifTool will write, before anything is written.
 
 ## Contents
 
-- [Install](#install)
 - [What you need](#what-you-need)
-- [Three things to understand first](#three-things-to-understand-first)
+- [Install](#install)
 - [Your first trip](#your-first-trip)
-- [Photo statuses](#photo-statuses)
-- [Camera time](#camera-time)
-- [Fix a photo that landed in the wrong place](#fix-a-photo-that-landed-in-the-wrong-place)
+- [What each status means](#what-each-status-means)
+- [Set a camera's clock](#set-a-cameras-clock)
+- [Fix a photo in the wrong place](#fix-a-photo-in-the-wrong-place)
+- [Choose which photos to write](#choose-which-photos-to-write)
 - [Write the positions](#write-the-positions)
 - [Undo a write](#undo-a-write)
 - [The track](#the-track)
-- [Find photos quickly](#find-photos-quickly)
+- [Find and select photos](#find-and-select-photos)
 - [Panels and keyboard](#panels-and-keyboard)
 - [Settings](#settings)
-- [Updates](#updates)
-- [What is saved on your computer](#what-is-saved-on-your-computer)
+- [New versions](#new-versions)
 - [Your privacy](#your-privacy)
 - [If something looks wrong](#if-something-looks-wrong)
 - [Known limits](#known-limits)
 - [Development](#development)
 - [License](#license)
 
+## What you need
+
+- **Your photos.** JPEG, HEIC, HEIF, CR3, NEF, NRW, ARW, SR2, RAF and DNG files.
+- **A track that covers the trip.** A GPX file from your phone or another app, or a [Dawarich](https://dawarich.app) server. Dawarich is a self-hosted app that records where you have been.
+- **For Dawarich, an API key.** Open your account settings in Dawarich. The key is shown there.
+
 ## Install
 
 Download the latest version from the [Releases page](https://github.com/LekoArts/stecknadel/releases).
 
-| System                | File                                | Notes                                                                |
+| Your system           | File                                | Notes                                                                |
 | --------------------- | ----------------------------------- | -------------------------------------------------------------------- |
 | Windows               | `Stecknadel-<version>-setup.exe`    | Installs for your user and updates itself.                           |
 | Windows, no install   | `Stecknadel-<version>-portable.exe` | Runs from any folder. Tells you when a new version exists.           |
 | macOS (Apple silicon) | `Stecknadel-<version>.dmg`          | Drag the app into Applications. Tells you when a new version exists. |
 
-The builds are not signed with an Apple or Microsoft certificate, so your system warns you the first time you open them.
+The builds are not signed with an Apple or Microsoft certificate, so your system warns you the first time. This is expected.
 
 - **Windows:** SmartScreen says "Windows protected your PC". Click **More info**, then **Run anyway**.
-- **macOS:** macOS says it can't verify that Stecknadel is free of malware. Click **Done**. Open **System Settings → Privacy & Security**, scroll down, click **Open Anyway** next to Stecknadel, and confirm. You do this once.
-- **macOS, version 0.1.0 only:** macOS says the app "is damaged". It isn't. Run this once in Terminal, then open the app:
-
-  ```sh
-  xattr -dr com.apple.quarantine /Applications/Stecknadel.app
-  ```
-
-## What you need
-
-- **Your photos.** JPEG, HEIC, HEIF, CR3, NEF, NRW, ARW, SR2, RAF and DNG files.
-- **A location track** covering the trip. Either a GPX file from your phone or another app, or a [Dawarich](https://dawarich.app) server. Dawarich is a self-hosted app that records where you have been.
-- **For Dawarich: an API key.** In Dawarich, open your account settings. The API key is shown there.
-
-## Three things to understand first
-
-1. **Your photos.** Each file records when it was taken and which camera took it. Most files have no position.
-2. **Your track.** A track is a long list of points. Each point has a time, a latitude and a longitude. Your phone records one every few seconds or minutes.
-3. **Your camera's clock.** To find a photo on the track, Stecknadel needs the photo's exact time in UTC, the world time standard. Most cameras only store the local time on their clock. So Stecknadel needs to know which time zone the clock was set to. If that is wrong, the photo lands in the wrong place.
+- **macOS:** macOS says it can't check Stecknadel for malware. Click **Done**. Open **System Settings → Privacy & Security**, scroll down, and click **Open Anyway** next to Stecknadel. You do this once.
 
 ## Your first trip
 
-1. Open Stecknadel and click **Open folder**. Choose the folder with the trip's photos. Stecknadel also looks in its subfolders.
-2. In the **Track** section at the bottom left, click **Open GPX file**, or click **Fetch from Dawarich** and enter your server address, API key and the trip's dates.
-3. Look at the cameras in the left sidebar. Each one shows the time zone Stecknadel believes its clock was set to, for example "Los Angeles + 1 change". Click a camera to check it. See [Camera time](#camera-time).
-4. The map fills with pins, and each photo gets a coloured status dot. The legend at the bottom left of the map counts the photos per status.
-5. Click a photo to see its pin on the map and its metadata on the right.
-6. Fix the photos that need attention. See [Fix a photo that landed in the wrong place](#fix-a-photo-that-landed-in-the-wrong-place).
+1. Open Stecknadel and click **Open folder**. Choose the folder that holds the trip's photos. Stecknadel also reads its subfolders.
+2. In the **Track** box at the bottom left, click **Open GPX file**. Or click **Fetch from Dawarich** and enter your server address, your API key and the trip's dates.
+3. Look at the cameras in the left sidebar. After the folder and the track are loaded, each camera shows the time zone Stecknadel worked out for it, for example "Los Angeles + 1 change". Click a camera to check it. See [Set a camera's clock](#set-a-cameras-clock).
+4. The map fills with a pin for each photo Stecknadel could place. Each photo also gets a coloured dot for its status. The legend at the bottom left of the map counts the photos.
+5. Click a photo to see its pin, and its metadata on the right.
+6. Fix the photos that need it. See [Fix a photo in the wrong place](#fix-a-photo-in-the-wrong-place).
 7. Click **Write** at the top right of the map.
 
-## Photo statuses
+## What each status means
 
-Every photo has one status. It appears as a coloured dot in the grid, in the list and in the map legend.
+Each photo has one status. It shows as a coloured dot in the grid, in the list and in the map legend.
 
-| Status                    | What it means                                                                                                 | Written? |
-| ------------------------- | ------------------------------------------------------------------------------------------------------------- | -------- |
-| Matched                   | The photo's time falls between two nearby track points.                                                       | Yes      |
-| Placed at stay location   | The photo was taken during a long stop, such as a night in a hotel. It gets the position of that stop.        | Yes      |
-| Placed by hand            | You chose the position on the map.                                                                            | Yes      |
-| Already has GPS           | The file already has a position. Stecknadel keeps it unless you turn on replacing it in Settings.             | No       |
-| Before the track          | The photo was taken before the first track point.                                                             | No       |
-| After the track           | The photo was taken after the last track point.                                                               | No       |
-| In a track gap            | The track has no points around the photo's time, for example during a flight.                                 | No       |
-| Outside the fetched range | You fetched only part of the trip from Dawarich.                                                              | No       |
-| No capture time           | The file has no date and time.                                                                                | No       |
-| Excluded                  | Stecknadel will not touch this file. For example, it cannot be read, or two RAW files share one sidecar name. | No       |
+| Status                    | What it means                                                                                                 | Does Stecknadel write it? |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------- | ------------------------- |
+| Matched                   | The photo's time falls between two nearby track points.                                                       | Yes                       |
+| Placed at stay location   | The photo was taken during a long stop, such as a night in a hotel. It gets the position of that stop.        | Yes                       |
+| Placed by hand            | You picked the position on the map.                                                                           | Yes                       |
+| Already has GPS           | The file already has a position. Stecknadel keeps it, unless you turn on replacing it in Settings.            | No                        |
+| Before the track          | The photo was taken before the first track point.                                                             | No                        |
+| After the track           | The photo was taken after the last track point.                                                               | No                        |
+| In a track gap            | The track has no points around this time, for example during a flight.                                        | No                        |
+| Outside the fetched range | You fetched only part of the trip from Dawarich.                                                              | No                        |
+| No capture time           | The file has no date and time.                                                                                | No                        |
+| Excluded                  | Stecknadel will not touch this file. For example, it cannot be read, or two RAW files share one sidecar name. | No                        |
 
-Photos that are not written can still be placed by hand, unless they are excluded.
+A photo that is not written can still be placed by hand, unless it is excluded.
 
-## Camera time
+## Set a camera's clock
 
-![A camera's time settings, with a time zone change during the trip](docs/screenshots/cameras.png)
+Click a camera in the left sidebar. Its time settings appear under **Camera time**.
 
-Click a camera in the left sidebar to see its time settings under **Camera time**.
+**Why this matters.** A photo only says when it was taken on the camera's clock, in local time. Stecknadel needs the time zone the clock was set to. With the wrong zone, every photo from that camera lands in the wrong place.
 
-- **Clock set to.** The time zone the camera's clock showed. Stecknadel suggests it from the track, assuming you set the clock to local time. Pick another zone from the list, or choose a fixed UTC offset such as UTC+02:00.
-- **Zone changes.** If you changed the clock during the trip, click **Add zone change**. Choose the first photo taken in the new zone, then the new zone.
-- **Clock fast or slow.** Camera clocks drift. Enter how many seconds the clock was ahead or behind, and choose **Fast** or **Slow**. The offset finder can fill this in.
-- **Saved in photos.** Some cameras save the time zone offset in each photo. Stecknadel uses it. If it disagrees with the zone you chose, the photo shows a warning.
+- **Detected from the track.** Stecknadel reads the zone from the track's position, assuming the clock showed local time. If it says "Guessed from this computer", load a track or pick the zone yourself, then click **Keep**.
+- **Clock set to.** Pick another zone from the list, or a fixed UTC offset such as UTC+02:00. Fixed offsets keep the same time all year, without daylight saving.
+- **Zone changes.** If you changed the clock during the trip, click **Add zone change**. Enter the camera time of the first photo taken in the new zone, then pick the new zone.
+- **Fast or slow.** Camera clocks drift. Enter how many seconds the clock was ahead or behind, and choose **Fast** or **Slow**.
+- **Use the time zone saved in each photo.** Some cameras store the offset in every photo. Stecknadel then uses it. If it disagrees with the zone you picked, the photo shows a warning.
 - **Copy from camera.** If two cameras were set the same way, copy one camera's zones and zone changes to the other. Each camera keeps its own clock drift.
-
-A camera marked **unconfirmed** uses your computer's time zone, because nothing better was found. Check it before you write.
 
 Camera time settings last until you close the app. Camera names are kept: hover over a camera and click the pencil to rename it.
 
-## Fix a photo that landed in the wrong place
+## Fix a photo in the wrong place
 
-Select the photo. Its actions appear on the map.
+Select one photo. Its actions appear over the map.
 
 ### Find the clock offset
 
-Use this when a photo lands near the right place but not on it. Usually the camera's zone or clock was off, and all of that camera's photos are off in the same way.
+Use this when a photo lands near the right place but not on it. Usually the camera's zone or clock was off, so all photos from that camera are off in the same way.
 
 1. Click **Find offset**.
 2. Click the map where the photo was really taken.
@@ -128,66 +113,91 @@ Use this when a photo lands near the right place but not on it. Usually the came
 
 ### Place a photo by hand
 
-Use this when no clock setting can help, for example for a photo taken on a plane.
+Use this when no clock setting can help, for example for a photo taken from a plane.
 
 1. Click **Place on map**.
 2. Click where the photo was taken.
 
+To undo it, click **Remove placement**.
+
 ### Copy another photo's position
 
-1. Select the photo that needs a position and click **Copy location**.
+1. Select the photo that needs a position, and click **Copy location**.
 2. Click the pin of a photo that is in the right place. The selected photo gets its position.
+
+## Choose which photos to write
+
+**Write** writes only one set of photos at a time. The button shows how many photos it will write, for example "Write (4)".
+
+Select photos first to narrow it down:
+
+- Click a photo to select it.
+- Hold Cmd (macOS) or Ctrl (Windows) and click to add or remove photos.
+- Hold Shift and click to select a range.
+- Press Cmd+A or Ctrl+A to select the photos you can see. Press Escape to clear the selection.
+- Right-click a photo for **Write this photo**, or **Write selected photos** when several are selected.
+
+The confirmation shows the sets you can write, with the number of photos in each:
+
+| Set               | What it writes                                       |
+| ----------------- | ---------------------------------------------------- |
+| Selected photo(s) | Only the photos you selected.                        |
+| Photos in view    | The photos left after the camera and status filters. |
+| All from _camera_ | Every photo from the camera of the selected photo.   |
+| All photos        | Every photo with a position, from every camera.      |
+
+The dialog starts with the first set. Click another one to switch. Photos outside the set stay as they are.
 
 ## Write the positions
 
-![The report after writing, with every photo's result](docs/screenshots/report.png)
-
 1. Click **Write** at the top right of the map.
-2. Stecknadel shows how many photos it will write, per status, and the writing options from Settings. Click **Write**.
+2. Check the count per status and the writing options. The options come from Settings. Click **Write**.
 3. Don't move or edit the photos while it writes.
-4. The report lists every photo with its result: written, failed, not placed, or skipped. Use the filters to see one group. Click **Export report as CSV** to save it.
+4. The report lists every photo with its result: written, failed, not placed or skipped. Use the filters to see one group, or click **Export report as CSV** to save the list.
 
 What Stecknadel writes:
 
-- The latitude, longitude and, when the track has it, the altitude.
+- The latitude and longitude, and the altitude when the track has it.
 - For JPEG and HEIC files, into the file itself.
-- For RAW files, into the RAW file or into an `.xmp` sidecar file next to it. You choose this in Settings.
-- The photo's time zone offset (`OffsetTimeOriginal`), so other apps show the right local time. Stecknadel never replaces an offset the photo already has. You can turn this off in Settings.
+- For RAW files, into the RAW file or into an `.xmp` sidecar next to it. You choose this in Settings.
+- The photo's time zone offset, so other apps show the right local time. Stecknadel never replaces an offset a photo already has. You can turn this off in Settings.
 
 Before it writes, Stecknadel checks that each file has not changed since you loaded it. After it writes, it reads every file back and compares the position with the map. A photo that does not match is reported as failed.
 
-If the camera settings or the track changed while the map was still updating, Stecknadel stops and asks you to check the map again.
+If the camera settings or the track changed while the map was still catching up, Stecknadel stops and asks you to check the map again.
 
 ## Undo a write
 
-Click the history button (a clock with an arrow) next to **Write** to see **Recent writes**.
+Click the history button next to **Write** to open **Recent writes**.
 
-| Action                | What it does                                                                                                                                                                                                                                     |
-| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| **Restore values**    | Puts back the GPS and time zone values the files had before the write, and removes sidecar files the write created.                                                                                                                              |
-| **Restore originals** | Replaces the edited files with their `<file>_original` copies. ExifTool keeps only the oldest copy, so if one was already there from another tool, that older copy comes back. Only available when **Keep a copy of each original file** was on. |
-| **Delete copies**     | Deletes those copies to free space.                                                                                                                                                                                                              |
-| **Forget**            | Removes the write from the list.                                                                                                                                                                                                                 |
+| Action                | What it does                                                                                                                                                                                                               |
+| --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Restore values**    | Puts back the GPS and time zone values the files had before the write, and removes sidecar files the write created.                                                                                                        |
+| **Restore originals** | Replaces the edited files with their `<file>_original` copies. ExifTool keeps only the oldest copy, so an older copy from another tool comes back instead. Only offered when **Keep a copy of each original file** was on. |
+| **Delete copies**     | Deletes those copies to free space.                                                                                                                                                                                        |
+| **Forget**            | Removes the write from the list. Use it when the files were moved or deleted.                                                                                                                                              |
 
 A file you edited in another app after the write is left alone.
 
-If Stecknadel stopped in the middle of a write, for example because the computer shut down, the write is marked "Stopped before it finished". Stecknadel cannot tell which of those files you edited since, so it asks before it restores them. If you confirm, it puts back the old values in every file of that write, even ones you changed afterwards, and removes the sidecar files the write created.
+If Stecknadel stopped in the middle of a write, for example because the computer shut down, the write says "Stopped before it finished". Stecknadel cannot tell which of those files you edited since, so it asks first. If you confirm, it puts back the old values in every file of that write, including ones you changed afterwards, and removes the sidecar files the write created.
 
 ## The track
 
-- **GPX file.** Click **Open GPX file**. Stecknadel reads track points and waypoints and tells you about points it had to skip.
-- **Dawarich.** Click **Fetch from Dawarich**. Enter the server address, your API key, and the start and end of the trip in UTC. Click **Test connection** to check the address and key. Your key is stored encrypted and is not shown again. If your server is on your home network, macOS asks whether Stecknadel may find devices on your local network: click **Allow**. You can change this later in **System Settings → Privacy & Security → Local Network**.
-- **Fetch a wider range.** When photos were taken outside the fetched dates, a bar above the photos says so. Click **Fetch wider range**. The dates are already filled in.
+- **GPX file.** Click **Open GPX file**. Stecknadel reads track points and waypoints, and tells you about points it had to skip.
+- **Dawarich.** Click **Fetch from Dawarich**. Enter the server address, your API key, and the start and end of the trip in UTC. Click **Test connection** to check both before fetching. Your key is stored encrypted and is not shown again. If your server runs on your home network, macOS asks whether Stecknadel may find devices on your local network: click **Allow**. You can change this later in **System Settings → Privacy & Security → Local Network**.
+- **Fetch a wider range.** If photos were taken outside the fetched dates, a bar above the photos says so. Click **Fetch wider range**. The dates are already filled in.
 
-**Long stops.** When the track stays in one place for a long time, such as a night in a hotel, the phone often records no points. Stecknadel treats such a stop as one place, so photos taken there are placed.
+**Long stops.** When the track stays in one place for a long time, such as a night in a hotel, the phone often records no points. Stecknadel treats the stop as one place, so photos taken there get its position.
 
 **Flights.** When the track jumps far between two points, Stecknadel does not guess. Photos taken in between show "In a track gap". Place them by hand.
 
-## Find photos quickly
+## Find and select photos
 
 **Cameras.** The left sidebar lists every camera with its photo count. Click a camera to show only its photos. Click **All cameras** to show all.
 
-**Grid and list.** The toolbar above the photos switches between a grid and a list. In the list, click a column heading to sort by it. Click it again to reverse the order.
+**Grid and list.** The toolbar above the photos switches between a grid and a list. The slider at its right end sets the thumbnail size in the grid. In the list, drag the line between two column headings to change a column's width, or double-click it to reset the width.
+
+**Sort.** In the list, click a column heading to sort by it. Click it again to reverse the order.
 
 **Status filters.** **Needs attention** shows the photos without a position and the photos with a time warning. **Placed** shows the photos that will be written. **Already has GPS** shows the photos that keep their position.
 
@@ -197,7 +207,7 @@ Click an empty spot in the photo area, or press Escape, to clear the selection.
 
 ## Panels and keyboard
 
-Drag the edge between two panels to resize them. Drag a panel past its smallest size to close it. When you open it again, it has its earlier size.
+Drag the line between two panels to resize them. Drag a panel past its smallest size to close it. When you open it again, it has its earlier size.
 
 | Action                        | Mac         | Windows      |
 | ----------------------------- | ----------- | ------------ |
@@ -205,52 +215,39 @@ Drag the edge between two panels to resize them. Drag a panel past its smallest 
 | Show or hide the photos       | Cmd+2       | Ctrl+2       |
 | Show or hide the metadata     | Cmd+3       | Ctrl+3       |
 | Show only the map, or go back | Cmd+0       | Ctrl+0       |
-| Reset the zoom of the window  | Cmd+Shift+0 | Ctrl+Shift+0 |
+| Reset the window zoom         | Cmd+Shift+0 | Ctrl+Shift+0 |
+| Open Settings                 | Cmd+,       | Ctrl+,       |
 
 The same actions are in the **View** menu and in the buttons at the top right of the map. Stecknadel remembers your panels for the next start.
 
 ## Settings
 
-Click the gear button at the top of the left sidebar.
+Open Settings from the Stecknadel menu on macOS, or from the gear at the top of the left sidebar on Windows.
 
-| Setting                                                       | Key in `settings.json`         | What it does                                                                                                  | Default     |
-| ------------------------------------------------------------- | ------------------------------ | ------------------------------------------------------------------------------------------------------------- | ----------- |
-| Interpolate between points up to                              | `matching.geoMaxIntSecs`       | The longest time between two track points that a photo may be placed between.                                 | 30 minutes  |
-| Use the nearest point up to                                   | `matching.geoMaxExtSecs`       | The longest time between a photo and the nearest track point, when the photo is not between two close points. | 30 minutes  |
-| Bridge gaps where the track starts and ends at the same place | `matching.bridge.enabled`      | Whether long stops are filled in, see [The track](#the-track).                                                | On          |
-| Within                                                        | `matching.bridge.radiusMeters` | How close the points before and after a stop must be.                                                         | 250 m       |
-| Gaps up to                                                    | `matching.bridge.maxGapHours`  | The longest stop that is filled in.                                                                           | 24 hours    |
-| Replace GPS positions photos already have                     | `writing.overwriteGps`         | Write photos that already have a position.                                                                    | Off         |
-| Write the time zone offset (OffsetTimeOriginal)               | `writing.writeOffsetTime`      | Also save the time zone offset into each written photo.                                                       | On          |
-| Keep a copy of each original file                             | `writing.backups`              | Keep `<file>_original` next to each edited file, so you can restore it.                                       | Off         |
-| For RAW files, write into                                     | `writing.rawTarget`            | The RAW file itself (`in-file`), or an `.xmp` sidecar next to it (`sidecar`).                                 | RAW file    |
-| Map                                                           | `mapSource`                    | OpenFreeMap (needs internet), your own map style address, or a local PMTiles file that works offline.         | OpenFreeMap |
+| Setting                                                       | What it does                                                                                      | Default     |
+| ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- | ----------- |
+| Interpolate between points up to                              | The longest time between two track points that a photo may be placed between.                     | 30 minutes  |
+| Use the nearest point up to                                   | The longest time between a photo and the nearest track point, when it is not between two.         | 30 minutes  |
+| Bridge gaps where the track starts and ends at the same place | Whether long stops are filled in. See [The track](#the-track).                                    | On          |
+| Within                                                        | How close the points before and after a stop must be.                                             | 250 m       |
+| Gaps up to                                                    | The longest stop that is filled in.                                                               | 24 hours    |
+| Replace GPS positions photos already have                     | Also write photos that came with a position.                                                      | Off         |
+| Write the time zone offset (OffsetTimeOriginal)               | Save the time zone offset into each written photo.                                                | On          |
+| Keep a copy of each original file                             | Keep `<file>_original` next to each edited file, so you can restore it.                           | Off         |
+| For RAW files, write into                                     | The RAW file itself, or an `.xmp` sidecar next to it.                                             | RAW file    |
+| Map                                                           | OpenFreeMap (needs internet), your own map style address, or a local map file that works offline. | OpenFreeMap |
 
-`settings.json` also keeps the Dawarich server address you saved (`dawarichUrl`). The API key is never in this file.
+## New versions
 
-## Updates
-
-Stecknadel checks GitHub for a new version when it starts and every six hours.
+Stecknadel checks GitHub for a new version when it starts, and every six hours.
 
 - **Windows installer:** the update downloads in the background. A notice offers **Restart to install**.
 - **Windows portable and macOS:** a notice links to the new version on the Releases page.
 
-## What is saved on your computer
-
-Stecknadel keeps its files in `~/Library/Application Support/Stecknadel` on macOS and `%APPDATA%\Stecknadel` on Windows.
-
-| File            | Contents                                                                          |
-| --------------- | --------------------------------------------------------------------------------- |
-| `settings.json` | Your settings.                                                                    |
-| `cameras.json`  | The names you gave your cameras.                                                  |
-| `secrets.bin`   | Your Dawarich API key, encrypted by your system.                                  |
-| `journal/`      | A record of each recent write, so it can be undone.                               |
-| `thumbs/`       | Small copies of your photos for the grid. You can delete this folder at any time. |
-
 ## Your privacy
 
 - Your photos and your track stay on your computer. Stecknadel uploads nothing.
-- Stecknadel only connects to the Dawarich server you enter, the map server you choose and GitHub, to check for updates.
+- Stecknadel only connects to the Dawarich server you enter, the map server you choose, and GitHub, to check for updates.
 - Your API key is encrypted by your system and is never shown in the window.
 - Stecknadel only accepts a plain `http://` Dawarich address for a server on your computer or your local network.
 
@@ -263,7 +260,7 @@ Stecknadel keeps its files in `~/Library/Application Support/Stecknadel` on macO
 | A camera's photos are a little off along the route | The clock was fast or slow. Use **Find offset**.                                           |
 | A photo is "In a track gap"                        | The phone recorded nothing then. Use **Place on map**.                                     |
 | A photo is "Outside the fetched range"             | Click **Fetch wider range**.                                                               |
-| **Write** is greyed out                            | No photo has a position to write yet.                                                      |
+| The **Write** button is greyed out                 | Hover it. It says why, for example "No photo in view has a position to write".             |
 | The report shows a failed photo                    | Read its message. Common causes: the file is read-only, or it changed after you loaded it. |
 | A HEIC photo has no thumbnail                      | The pin, status and metadata still work.                                                   |
 
@@ -286,27 +283,17 @@ pnpm fixtures   # download the pinned test photos
 pnpm dev        # start the app with live reload
 ```
 
-| Command              | What it does                                                                                                                |
-| -------------------- | --------------------------------------------------------------------------------------------------------------------------- |
-| `pnpm lint`          | Check formatting and lint rules.                                                                                            |
-| `pnpm typecheck`     | Check the TypeScript types.                                                                                                 |
-| `pnpm test`          | Run the unit tests.                                                                                                         |
-| `pnpm test:native`   | Run the tests that call the real ExifTool.                                                                                  |
-| `pnpm test:e2e`      | Run the end-to-end tests against the packaged app. Build it first: `pnpm build && pnpm package:mac:dir`.                    |
-| `pnpm make-fixtures` | Generate the test JPEGs.                                                                                                    |
-| `pnpm make-demo`     | Create a made-up trip from San Francisco to Seoul with a GPX track and photos for every case. It prints the folder to open. |
-| `pnpm package:mac`   | Build the macOS disk image. Run `pnpm build` first.                                                                         |
-| `pnpm package:win`   | Build the Windows installer and portable app. Run `pnpm build` first, on Windows.                                           |
-
-### Release
-
-Releases use [Changesets](https://github.com/changesets/changesets).
-
-1. With each user-facing change, run `pnpm changeset` and describe the change. Commit the file it creates.
-2. When changes reach `main`, the Release workflow opens or updates a pull request called "Release: version". It raises the version and updates `CHANGELOG.md`.
-3. Merge that pull request to release. The workflow tags the version, builds Windows and macOS, tests the installed apps, and publishes them as a GitHub Release.
-
-To test a release build without publishing, run the **Build release** workflow by hand with **dry-run** on. To retry a failed publish, run it with the tag and **dry-run** off.
+| Command              | What it does                                                                                                                 |
+| -------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `pnpm lint`          | Check formatting and lint rules.                                                                                             |
+| `pnpm typecheck`     | Check the TypeScript types.                                                                                                  |
+| `pnpm test`          | Run the unit tests.                                                                                                          |
+| `pnpm test:native`   | Run the tests that call the real ExifTool.                                                                                   |
+| `pnpm test:e2e`      | Run the end-to-end tests against the packaged app. Build it first: `pnpm build && pnpm package:mac:dir`.                     |
+| `pnpm make-fixtures` | Generate the test JPEGs.                                                                                                     |
+| `pnpm make-demo`     | Create a made-up trip from San Francisco to Seoul, with a GPX track and photos for every case. It prints the folder to open. |
+| `pnpm package:mac`   | Build the macOS disk image. Run `pnpm build` first.                                                                          |
+| `pnpm package:win`   | Build the Windows installer and portable app. Run `pnpm build` first, on Windows.                                            |
 
 ## License
 
