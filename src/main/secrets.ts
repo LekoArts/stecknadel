@@ -25,6 +25,8 @@ export class Secrets {
   private cached: string | null = null
   /** A decrypt in flight, shared by everything that asks while the keychain prompt is open. */
   private pending: Promise<string | null> | null = null
+  /** Bumped by `setKey` and `clearKey`, so a read that was already running can't cache a stale key. */
+  private generation = 0
 
   constructor(
     private readonly file: string,
@@ -42,18 +44,23 @@ export class Secrets {
     const tmp = `${this.file}.tmp`
     await writeFile(tmp, encrypted, { mode: 0o600 })
     await rename(tmp, this.file)
+    this.generation++
+    this.pending = null
     this.cached = key
   }
 
   async getKey(): Promise<string | null> {
     if (this.cached !== null) return this.cached
+    const generation = this.generation
     this.pending ??= this.decryptStored().finally(() => {
-      this.pending = null
+      // Only the read this generation started may clear the slot; a newer read owns it otherwise.
+      if (generation === this.generation) this.pending = null
     })
     const key = await this.pending
-    // A `setKey` during the decrypt already saved a newer key; keep that one.
-    if (key !== null && this.cached === null) this.cached = key
-    return this.cached ?? key
+    // A key saved or cleared while the keychain was answering wins over this read.
+    if (generation !== this.generation) return this.cached
+    if (key !== null) this.cached = key
+    return this.cached
   }
 
   private async decryptStored(): Promise<string | null> {
@@ -84,8 +91,17 @@ export class Secrets {
   }
 
   async clearKey(): Promise<void> {
-    this.cached = null
-    this.pending = null
+    // Bump before and after the removal: a read that started while the file was disappearing must
+    // not outlive the deletion either.
+    this.forget()
     await rm(this.file, { force: true })
+    this.forget()
+  }
+
+  /** Drops the cached key and any read that is still running. */
+  private forget(): void {
+    this.generation++
+    this.pending = null
+    this.cached = null
   }
 }

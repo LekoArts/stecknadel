@@ -97,6 +97,24 @@ describe('Secrets', () => {
     expect(decrypts).toBe(1)
   })
 
+  it('does not resurrect the key when it is cleared while the keychain answers', async () => {
+    const file = join(dir, 'secrets.bin')
+    await new Secrets(file, fakeStorage()).setKey(KEY)
+    const base = fakeStorage()
+    let secrets: Secrets
+    secrets = new Secrets(file, {
+      ...base,
+      decryptString: (encrypted) => {
+        // Clearing the key while the keychain dialog is open must win over the read.
+        void secrets.clearKey()
+        return base.decryptString(encrypted)
+      },
+    })
+    expect(await secrets.getKey()).toBeNull()
+    expect(await secrets.getKey()).toBeNull()
+    expect(await secrets.hasKey()).toBe(false)
+  })
+
   it('returns the newest key after a replace and none after a clear', async () => {
     const file = join(dir, 'secrets.bin')
     const secrets = new Secrets(file, fakeStorage())
