@@ -3,7 +3,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import { ExifTool } from 'exiftool-vendored'
-import { launchWithProfile, openFolder, openSettings } from './helpers/library'
+import { previewSnapshot } from './helpers/debug'
+import { launchWithProfile, openFolder, openSettings, stubOpenDialog } from './helpers/library'
 
 // Own instance: the module singleton cannot be reused once another spec in this worker ends it.
 const exiftool = new ExifTool()
@@ -23,15 +24,6 @@ interface MapHandle {
   getZoom: () => number
 }
 type MapWindow = { __stecknadelMap: MapHandle; __mapErrors: string[] }
-
-async function chooseFile(app: Parameters<typeof openFolder>[0], file: string): Promise<void> {
-  await app.evaluate(({ dialog }, chosen) => {
-    dialog.showOpenDialog = (async () => ({
-      canceled: false,
-      filePaths: [chosen],
-    })) as unknown as typeof dialog.showOpenDialog
-  }, file)
-}
 
 test('a local PMTiles file renders the map with the network blocked', async () => {
   const { app, page, userData, close } = await launchWithProfile()
@@ -61,7 +53,7 @@ test('a local PMTiles file renders the map with the network blocked', async () =
     // Save takes you to what's missing instead of saving.
     await dialog.getByRole('button', { name: 'Save' }).click()
     await expect(dialog.getByRole('button', { name: 'Choose file' })).toBeFocused()
-    await chooseFile(app, pmtiles)
+    await stubOpenDialog(app, pmtiles)
     await dialog.getByRole('button', { name: 'Choose file' }).click()
     await expect(dialog.getByTestId('pmtiles-name')).toHaveText('tiny.pmtiles')
     const blockedBefore = await app.evaluate(
@@ -122,17 +114,13 @@ test('changing GeoMaxIntSecs changes a photo’s status in the preview', async (
     await openFolder(app, page, dir)
     await expect(page.getByTestId('photo-tile')).toHaveCount(1)
     const id = (await page.getByTestId('photo-tile').getAttribute('data-photo-id')) ?? ''
-    await chooseFile(app, gpx)
+    await stubOpenDialog(app, gpx)
     await page.getByRole('button', { name: 'Open GPX file' }).click()
     await expect(page.getByTestId('track-summary')).toContainText('663 points')
 
     const status = async (): Promise<string | undefined> => {
       await expect(page.getByTestId('preview-state')).toBeHidden()
-      const snap = (await page.evaluate(() =>
-        (
-          window as unknown as { stecknadelDebug: { previewSnapshot: () => Promise<unknown> } }
-        ).stecknadelDebug.previewSnapshot(),
-      )) as { results: { id: string; status: { kind: string } }[] } | null
+      const snap = await previewSnapshot(page)
       return snap?.results.find((r) => r.id === id)?.status.kind
     }
     // Default 30 min: the 3 h gap is beyond interpolation, so the bridge places it.

@@ -3,7 +3,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, type Page, test } from '@playwright/test'
 import { ExifTool } from 'exiftool-vendored'
-import { launchWithProfile, openFolder, pickZone } from './helpers/library'
+import { previewSnapshot } from './helpers/debug'
+import { launchWithProfile, openFolder, pickZone, stubOpenDialog } from './helpers/library'
 
 const COUNT = 5000
 const CAMERAS = 5
@@ -56,20 +57,6 @@ async function generate(dir: string): Promise<void> {
   }
 }
 
-interface Snapshot {
-  generation: number
-  results: { status: { kind: string } }[]
-  recomputed: string[]
-  durationMs: number
-}
-
-const snapshot = (page: Page): Promise<Snapshot | null> =>
-  page.evaluate(() =>
-    (
-      window as unknown as { stecknadelDebug: { previewSnapshot: () => Promise<Snapshot | null> } }
-    ).stecknadelDebug.previewSnapshot(),
-  )
-
 const setZone = async (page: Page, camera: string, zone: string): Promise<void> => {
   await page
     .getByTestId('camera')
@@ -98,19 +85,15 @@ test('preview: 5,000 stubs against a 2,708-point track; full run and one-camera 
     // Every camera in UTC before the track arrives, so the first run is the full one.
     for (let c = 0; c < CAMERAS; c++) await setZone(page, `Perf ${c}`, 'UTC')
 
-    await app.evaluate(({ dialog }, chosen) => {
-      dialog.showOpenDialog = (async () => ({
-        canceled: false,
-        filePaths: [chosen],
-      })) as unknown as typeof dialog.showOpenDialog
-    }, gpx)
+    await stubOpenDialog(app, gpx)
     await page.getByRole('button', { name: 'Open GPX file' }).click()
     await expect(page.getByTestId('track-summary')).toContainText('2,708 points')
 
     await expect
-      .poll(async () => (await snapshot(page))?.recomputed.length ?? 0, { timeout: 180_000 })
+      .poll(async () => (await previewSnapshot(page))?.recomputed.length ?? 0, { timeout: 180_000 })
       .toBe(CAMERAS)
-    const full = (await snapshot(page)) as Snapshot
+    const full = await previewSnapshot(page)
+    if (!full) throw new Error('no preview snapshot')
     expect(full.results).toHaveLength(COUNT)
     const matched = full.results.filter((r) => r.status.kind === 'matched').length
     console.log(
@@ -124,13 +107,14 @@ test('preview: 5,000 stubs against a 2,708-point track; full run and one-camera 
     await expect
       .poll(
         async () => {
-          const s = await snapshot(page)
+          const s = await previewSnapshot(page)
           return s && s.generation > full.generation ? s.recomputed.length : 0
         },
         { timeout: 60_000 },
       )
       .toBe(1)
-    const single = (await snapshot(page)) as Snapshot
+    const single = await previewSnapshot(page)
+    if (!single) throw new Error('no preview snapshot')
     console.log(
       `STECKNADEL_PERF preview one-camera recompute (${COUNT / CAMERAS} stubs): ${(single.durationMs / 1000).toFixed(2)} s`,
     )

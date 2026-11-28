@@ -2,6 +2,7 @@ import { copyFile, mkdtemp, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { type ElectronApplication, expect, type Page, test } from '@playwright/test'
+import type { PhotoPreview } from '@shared/preview'
 import { ExifTool } from 'exiftool-vendored'
 import {
   distanceMeters,
@@ -10,7 +11,14 @@ import {
   type OraclePosition,
   readGpxPoints,
 } from '../test/oracle/expected'
-import { launchWithProfile, openFolder, pickZone } from './helpers/library'
+import { previewSnapshot } from './helpers/debug'
+import {
+  launchWithProfile,
+  openFolder,
+  pickZone,
+  selectCamera,
+  stubOpenDialog,
+} from './helpers/library'
 
 // Own instance: the module singleton cannot be reused once another spec in this worker ends it.
 const exiftool = new ExifTool()
@@ -50,35 +58,24 @@ async function previewLibrary(): Promise<string> {
 
 test.afterAll(() => exiftool.end())
 
-interface SnapshotResult {
-  id: string
-  status: { kind: string }
-  position: { lat: number; lon: number; ele: number | null } | null
-}
-
 async function photoIds(page: Page): Promise<Map<string, string>> {
   const tiles = page.getByTestId('photo-tile')
   await expect(tiles).toHaveCount(Object.keys(PHOTOS).length)
   const out = new Map<string, string>()
   for (const tile of await tiles.all()) {
-    const name = (await tile.locator('span.truncate.font-medium').textContent()) ?? ''
-    out.set(name, (await tile.getAttribute('data-photo-id')) ?? '')
+    out.set(
+      (await tile.getAttribute('data-photo-name')) ?? '',
+      (await tile.getAttribute('data-photo-id')) ?? '',
+    )
   }
   return out
 }
 
 /** Main's newest preview snapshot, by file name. */
-async function snapshot(
-  page: Page,
-  ids: Map<string, string>,
-): Promise<Map<string, SnapshotResult>> {
-  const snap = (await page.evaluate(() =>
-    (
-      window as unknown as { stecknadelDebug: { previewSnapshot: () => Promise<unknown> } }
-    ).stecknadelDebug.previewSnapshot(),
-  )) as { results: SnapshotResult[] } | null
+async function snapshot(page: Page, ids: Map<string, string>): Promise<Map<string, PhotoPreview>> {
+  const snap = await previewSnapshot(page)
   const byId = new Map(snap?.results.map((r) => [r.id, r]) ?? [])
-  const out = new Map<string, SnapshotResult>()
+  const out = new Map<string, PhotoPreview>()
   for (const [name, id] of ids) {
     const r = byId.get(id)
     if (r) out.set(name, r)
@@ -86,24 +83,17 @@ async function snapshot(
   return out
 }
 
-const near = (a: SnapshotResult['position'] | undefined, b: OraclePosition | null): boolean =>
+const near = (a: PhotoPreview['position'] | undefined, b: OraclePosition | null): boolean =>
   !!a &&
   !!b &&
   Math.abs(a.lat - b.lat) <= PLAN_TOLERANCE &&
   Math.abs(a.lon - b.lon) <= PLAN_TOLERANCE
 
 /** Waits until the UI has settled on a preview, then returns main's snapshot. */
-async function settled(page: Page, ids: Map<string, string>): Promise<Map<string, SnapshotResult>> {
+async function settled(page: Page, ids: Map<string, string>): Promise<Map<string, PhotoPreview>> {
   await expect(page.getByTestId('preview-state')).toBeHidden()
   return snapshot(page, ids)
 }
-
-const selectCamera = (page: Page, name: string) =>
-  page
-    .getByTestId('camera')
-    .filter({ hasText: name })
-    .getByRole('button', { name: new RegExp(`^${name}`) })
-    .click()
 
 async function setOffset(page: Page, value: string): Promise<void> {
   const panel = page.getByTestId('camera-time')
@@ -141,12 +131,7 @@ async function clickMapAt(
 }
 
 async function loadGpx(app: ElectronApplication, page: Page): Promise<void> {
-  await app.evaluate(({ dialog }, chosen) => {
-    dialog.showOpenDialog = (async () => ({
-      canceled: false,
-      filePaths: [chosen],
-    })) as unknown as typeof dialog.showOpenDialog
-  }, gpx)
+  await stubOpenDialog(app, gpx)
   await page.getByRole('button', { name: 'Open GPX file' }).click()
   await expect(page.getByTestId('track-summary')).toContainText('663 points')
 }

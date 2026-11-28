@@ -29,19 +29,43 @@ export async function launchWithProfile(): Promise<LibraryApp> {
   }
 }
 
+/** Makes main's open dialog return `path` without showing anything. */
+export async function stubOpenDialog(app: ElectronApplication, path: string): Promise<void> {
+  await app.evaluate(({ dialog }, chosen) => {
+    dialog.showOpenDialog = (async () => ({
+      canceled: false,
+      filePaths: [chosen],
+    })) as unknown as typeof dialog.showOpenDialog
+  }, path)
+}
+
+/** Makes main's save dialog return `path` without showing anything. */
+export async function stubSaveDialog(app: ElectronApplication, path: string): Promise<void> {
+  await app.evaluate(({ dialog }, chosen) => {
+    dialog.showSaveDialog = (async () => ({
+      canceled: false,
+      filePath: chosen,
+    })) as unknown as typeof dialog.showSaveDialog
+  }, path)
+}
+
 /** Makes main's folder dialog return `folder` without showing anything, then clicks "Open folder". */
 export async function openFolder(
   app: ElectronApplication,
   page: Page,
   folder: string,
 ): Promise<void> {
-  await app.evaluate(({ dialog }, chosen) => {
-    dialog.showOpenDialog = (async () => ({
-      canceled: false,
-      filePaths: [chosen],
-    })) as unknown as typeof dialog.showOpenDialog
-  }, folder)
+  await stubOpenDialog(app, folder)
   await page.getByRole('button', { name: 'Open folder', exact: true }).click()
+}
+
+/** Selects a camera in the camera list by its name. */
+export function selectCamera(page: Page, name: string) {
+  return page
+    .getByTestId('camera')
+    .filter({ hasText: name })
+    .getByRole('button', { name: new RegExp(`^${name}`) })
+    .click()
 }
 
 /** A temp copy of the CC0 fixture RAWs, the ExifTool samples and the generated JPEG. */

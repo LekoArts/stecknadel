@@ -16,7 +16,7 @@ import {
   type OraclePosition,
   readGpxPoints,
 } from '../test/oracle/expected'
-import { launchWithProfile, openFolder } from './helpers/library'
+import { launchWithProfile, openFolder, stubOpenDialog } from './helpers/library'
 
 const exiftool = new ExifTool()
 test.afterAll(() => exiftool.end())
@@ -86,12 +86,7 @@ test('installed app: geotags synthetic photos exactly as the oracle says', async
     await openFolder(app, page, dir)
     // Not the tiles: the grid is virtualized and a small CI screen shows fewer than all of them.
     await expect(page.getByTestId('camera')).toHaveCount(1, { timeout: 30_000 })
-    await app.evaluate(({ dialog }, chosen) => {
-      dialog.showOpenDialog = (async () => ({
-        canceled: false,
-        filePaths: [chosen],
-      })) as unknown as typeof dialog.showOpenDialog
-    }, gpx)
+    await stubOpenDialog(app, gpx)
     await page.getByRole('button', { name: 'Open GPX file' }).click()
     await expect(page.getByTestId('track-summary')).toContainText('663 points')
     await expect(page.getByTestId('preview-state')).toBeHidden({ timeout: 60_000 })

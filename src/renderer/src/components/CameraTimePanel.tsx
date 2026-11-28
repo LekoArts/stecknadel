@@ -3,6 +3,7 @@ import { Checkbox } from '@renderer/components/ui/checkbox'
 import { Input } from '@renderer/components/ui/input'
 import { Popover, PopoverContent, PopoverTrigger } from '@renderer/components/ui/popover'
 import { FIXED_OFFSET, ZonePicker } from '@renderer/components/ZonePicker'
+import { allRecorded, type CameraTimeStats } from '@renderer/lib/cameraStats'
 import {
   currentOffset,
   exifToInput,
@@ -24,17 +25,6 @@ import { formatOffset, parseExifDateTime, parseOffset } from '@shared/time/exifD
 import { ChevronRight, Copy, Plus, X } from 'lucide-react'
 import { useId, useMemo, useState } from 'react'
 import { Temporal } from 'temporal-polyfill'
-
-export interface CameraTimeStats {
-  noTime: number
-  ambiguous: number
-  conflict: number
-  recorded: number
-  /** Distinct offsets the camera recorded, sorted. */
-  offsets: string[]
-  /** The earliest capture time (EXIF format), for showing zone offsets as they were. */
-  first: string | null
-}
 
 /** Where the settings came from: the computer's zone, the track, or the user. */
 export type TimeOrigin = 'default' | 'track' | 'user'
@@ -59,10 +49,6 @@ interface CameraTimePanelProps {
   onChange: (settings: CameraTimeSettings) => void
   onCopyFrom: (key: string) => void
 }
-
-/** Every photo carries its own offset and it's used: the zone settings don't apply. */
-export const allRecorded = (settings: CameraTimeSettings, stats: CameraTimeStats, count: number) =>
-  settings.useRecordedOffsets && count > 0 && stats.recorded === count
 
 export function CameraTimePanel({
   camera,

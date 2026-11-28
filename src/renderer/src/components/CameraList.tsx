@@ -1,14 +1,8 @@
+import type { CameraTimeLabel } from '@renderer/lib/cameraStats'
 import { cn } from '@renderer/lib/utils'
 import type { CameraSummary } from '@shared/library'
 import { Pencil } from 'lucide-react'
 import { useState } from 'react'
-
-export interface CameraTimeLabel {
-  text: string
-  unconfirmed: boolean
-  /** The text already says the photos carry their offsets. */
-  fromPhotos: boolean
-}
 
 interface CameraListProps {
   cameras: CameraSummary[]

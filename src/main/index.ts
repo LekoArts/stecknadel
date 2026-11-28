@@ -165,6 +165,13 @@ async function choosePath(options: Electron.OpenDialogOptions): Promise<string |
   return result.canceled ? null : (result.filePaths[0] ?? null)
 }
 
+async function chooseSavePath(options: Electron.SaveDialogOptions): Promise<string | null> {
+  const result = mainWindow
+    ? await dialog.showSaveDialog(mainWindow, options)
+    : await dialog.showSaveDialog(options)
+  return result.canceled ? null : (result.filePath ?? null)
+}
+
 async function smokeAndExit(file: string): Promise<void> {
   let code = 1
   let line: string
@@ -297,17 +304,12 @@ app.whenReady().then(async () => {
           properties: ['openFile'],
           filters: [{ name: 'PMTiles map', extensions: ['pmtiles'] }],
         }),
-      chooseReportFile: async () => {
-        const options = {
+      chooseReportFile: () =>
+        chooseSavePath({
           title: 'Export write report',
           defaultPath: 'stecknadel-report.csv',
           filters: [{ name: 'CSV', extensions: ['csv'] }],
-        }
-        const result = mainWindow
-          ? await dialog.showSaveDialog(mainWindow, options)
-          : await dialog.showSaveDialog(options)
-        return result.canceled ? null : (result.filePath ?? null)
-      },
+        }),
       journalDir: join(userData, 'journal'),
       updates,
       send,

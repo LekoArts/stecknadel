@@ -1,9 +1,10 @@
 import { copyFile, mkdtemp, readFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { expect, type Page, test } from '@playwright/test'
+import { expect, test } from '@playwright/test'
 import { ExifTool } from 'exiftool-vendored'
-import { launchWithProfile, openFolder } from './helpers/library'
+import { previewSnapshot } from './helpers/debug'
+import { launchWithProfile, openFolder, stubOpenDialog, stubSaveDialog } from './helpers/library'
 
 // Own instance: the module singleton cannot be reused once another spec in this worker ends it.
 const exiftool = new ExifTool()
@@ -11,20 +12,6 @@ test.afterAll(() => exiftool.end())
 
 const fixtures = join(__dirname, '../test/fixtures')
 const gpx = join(fixtures, 'synthetic-trip.gpx')
-
-interface Snapshot {
-  results: {
-    id: string
-    status: { kind: string }
-    position: { lat: number; lon: number; ele: number | null } | null
-  }[]
-}
-const previewSnapshot = (page: Page): Promise<Snapshot | null> =>
-  page.evaluate(() =>
-    (
-      window as unknown as { stecknadelDebug: { previewSnapshot: () => Promise<Snapshot | null> } }
-    ).stecknadelDebug.previewSnapshot(),
-  )
 
 async function photo(dir: string, name: string, tags: Record<string, unknown>): Promise<string> {
   const file = join(dir, name)
@@ -58,17 +45,13 @@ test('write: confirm, report, CSV export, read-back and restore', async () => {
     await openFolder(app, page, dir)
     await expect(page.getByTestId('photo-tile')).toHaveCount(4)
     await expect(page.getByRole('button', { name: 'Recent writes' })).toHaveCount(0)
-    await app.evaluate(({ dialog }, chosen) => {
-      dialog.showOpenDialog = (async () => ({
-        canceled: false,
-        filePaths: [chosen],
-      })) as unknown as typeof dialog.showOpenDialog
-    }, gpx)
+    await stubOpenDialog(app, gpx)
     await page.getByRole('button', { name: 'Open GPX file' }).click()
     await expect(page.getByTestId('track-summary')).toContainText('663 points')
     await expect(page.getByTestId('preview-state')).toBeHidden()
     await expect.poll(async () => (await previewSnapshot(page))?.results.length).toBe(4)
-    const preview = (await previewSnapshot(page)) as Snapshot
+    const preview = await previewSnapshot(page)
+    if (!preview) throw new Error('no preview snapshot')
 
     // Nothing selected, nothing filtered: Write means every photo with a position.
     await expect(page.getByTestId('write-button')).toHaveText('Write (2)')
@@ -98,12 +81,7 @@ test('write: confirm, report, CSV export, read-back and restore', async () => {
     await expect(report.getByTestId('write-report')).toContainText('d-tagged.jpg')
 
     const csv = join(dir, 'report.csv')
-    await app.evaluate(({ dialog }, chosen) => {
-      dialog.showSaveDialog = (async () => ({
-        canceled: false,
-        filePath: chosen,
-      })) as unknown as typeof dialog.showSaveDialog
-    }, csv)
+    await stubSaveDialog(app, csv)
     await report.getByRole('button', { name: 'Export report as CSV' }).click()
     await expect.poll(() => readFile(csv, 'utf8').catch(() => '')).toContain('a-moving.jpg')
     const lines = (await readFile(csv, 'utf8')).trim().split(/\r?\n/)
@@ -179,12 +157,7 @@ test('write: the selection decides what Write writes', async () => {
     await page.getByRole('slider', { name: 'Thumbnail size' }).press('Home')
     await page.getByRole('separator').nth(1).focus()
     await page.keyboard.press('Home')
-    await app.evaluate(({ dialog }, chosen) => {
-      dialog.showOpenDialog = (async () => ({
-        canceled: false,
-        filePaths: [chosen],
-      })) as unknown as typeof dialog.showOpenDialog
-    }, gpx)
+    await stubOpenDialog(app, gpx)
     await page.getByRole('button', { name: 'Open GPX file' }).click()
     await expect.poll(async () => (await previewSnapshot(page))?.results.length).toBe(4)
     const button = page.getByTestId('write-button')

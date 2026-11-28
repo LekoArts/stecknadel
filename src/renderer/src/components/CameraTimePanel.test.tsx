@@ -1,9 +1,11 @@
 // @vitest-environment jsdom
+
+import type { CameraTimeStats } from '@renderer/lib/cameraStats'
 import type { CameraSummary } from '@shared/library'
 import { type CameraTimeSettings, defaultCameraSettings } from '@shared/time/cameraSettings'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { CameraTimePanel, type CameraTimeStats } from './CameraTimePanel'
+import { CameraTimePanel } from './CameraTimePanel'
 
 afterEach(cleanup)
 

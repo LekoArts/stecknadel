@@ -2,7 +2,7 @@ import { createServer, type Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
-import { launchWithProfile } from './helpers/library'
+import { launchWithProfile, stubOpenDialog } from './helpers/library'
 
 const KEY = 'e2e-secret-key-7f3a'
 const gpx = join(__dirname, '../test/fixtures/synthetic-trip.gpx')
@@ -39,12 +39,7 @@ async function mockDawarich(): Promise<{ url: string; auth: string[]; server: Se
 test('loads a GPX track and shows its points and time span', async () => {
   const { app, page, close } = await launchWithProfile()
   try {
-    await app.evaluate(({ dialog }, chosen) => {
-      dialog.showOpenDialog = (async () => ({
-        canceled: false,
-        filePaths: [chosen],
-      })) as unknown as typeof dialog.showOpenDialog
-    }, gpx)
+    await stubOpenDialog(app, gpx)
     await page.getByRole('button', { name: 'Open GPX file' }).click()
     const summary = page.getByTestId('track-summary')
     await expect(summary).toContainText('synthetic-trip.gpx')

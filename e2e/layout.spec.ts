@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { type ElectronApplication, expect, type Page, test } from '@playwright/test'
 import { ExifTool } from 'exiftool-vendored'
 import { launchApp } from './helpers/app'
-import { copyFixtures, launchWithProfile, openFolder } from './helpers/library'
+import { copyFixtures, launchWithProfile, openFolder, stubOpenDialog } from './helpers/library'
 
 const fixtures = join(__dirname, '../test/fixtures')
 /** The View menu's panel commands (Cmd/Ctrl+1/2/3/0): accelerators are native, so click the item. */
@@ -203,15 +203,7 @@ test('selecting an off-screen photo scrolls its list row into view below the hea
   const { app, page, close } = await launchWithProfile()
   try {
     await openFolder(app, page, dir)
-    await app.evaluate(
-      ({ dialog }, chosen) => {
-        dialog.showOpenDialog = (async () => ({
-          canceled: false,
-          filePaths: [chosen],
-        })) as unknown as typeof dialog.showOpenDialog
-      },
-      join(fixtures, 'synthetic-trip.gpx'),
-    )
+    await stubOpenDialog(app, join(fixtures, 'synthetic-trip.gpx'))
     await page.getByRole('button', { name: 'Open GPX file' }).click()
     await expect(page.getByTestId('not-placed').getByRole('button').first()).toContainText('30')
     await page
@@ -279,15 +271,7 @@ test('photo list sorts, and the toolbar filters by camera and status', async () 
   const { app, page, close } = await launchWithProfile()
   try {
     await openFolder(app, page, dir)
-    await app.evaluate(
-      ({ dialog }, chosen) => {
-        dialog.showOpenDialog = (async () => ({
-          canceled: false,
-          filePaths: [chosen],
-        })) as unknown as typeof dialog.showOpenDialog
-      },
-      join(fixtures, 'synthetic-trip.gpx'),
-    )
+    await stubOpenDialog(app, join(fixtures, 'synthetic-trip.gpx'))
     await page.getByRole('button', { name: 'Open GPX file' }).click()
     await expect(page.getByTestId('photo-status')).toHaveCount(4)
     await expect(page.getByTestId('preview-state')).toBeHidden()

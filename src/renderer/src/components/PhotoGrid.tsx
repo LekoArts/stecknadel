@@ -180,6 +180,7 @@ function PhotoTile({
       type="button"
       data-testid="photo-tile"
       data-photo-id={photo.id}
+      data-photo-name={photo.name}
       aria-pressed={selected}
       onClick={(e) => onSelect(photo.id, e)}
       className={cn(

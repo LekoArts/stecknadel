@@ -1,10 +1,5 @@
-import { CameraList, type CameraTimeLabel } from '@renderer/components/CameraList'
-import {
-  allRecorded,
-  CameraTimePanel,
-  type CameraTimeStats,
-  type TimeOrigin,
-} from '@renderer/components/CameraTimePanel'
+import { CameraList } from '@renderer/components/CameraList'
+import { CameraTimePanel, type TimeOrigin } from '@renderer/components/CameraTimePanel'
 import { MapPanel } from '@renderer/components/MapPanel'
 import { MetadataPanel } from '@renderer/components/MetadataPanel'
 import { PanelToggles } from '@renderer/components/PanelToggles'
@@ -21,6 +16,12 @@ import {
   ResizablePanelGroup,
 } from '@renderer/components/ui/resizable'
 import { WriteDialog } from '@renderer/components/WriteDialog'
+import {
+  allRecorded,
+  cameraTimeLabels,
+  EMPTY_CAMERA_STATS,
+  cameraStats as statsByCamera,
+} from '@renderer/lib/cameraStats'
 import { ipcErrorMessage } from '@renderer/lib/ipc-error'
 import { PANEL_DEFAULT, PANEL_MIN, usePanels } from '@renderer/lib/panels'
 import {
@@ -33,7 +34,7 @@ import {
 import { usePreview } from '@renderer/lib/preview'
 import { EMPTY_SELECTION, only, type Selection } from '@renderer/lib/selection'
 import { clearThumbnailCache } from '@renderer/lib/thumbnails'
-import { localZone, offsetLabel, tzLabel } from '@renderer/lib/time'
+import { localZone } from '@renderer/lib/time'
 import { writeScopes } from '@renderer/lib/writeScopes'
 import { effectivePhoto } from '@shared/effective'
 import type { DawarichState } from '@shared/ipc'
@@ -356,55 +357,12 @@ export default function App(): React.JSX.Element {
     return map
   }, [libraryPhotos, cameraSettings, defaultSettings])
 
-  const cameraStats = useMemo(() => {
-    const stats = new Map<string, CameraTimeStats>()
-    for (const p of libraryPhotos ?? []) {
-      const s = stats.get(p.cameraKey) ?? {
-        noTime: 0,
-        ambiguous: 0,
-        conflict: 0,
-        recorded: 0,
-        offsets: [],
-        first: null,
-      }
-      const time = utcs.get(p.id)
-      if (!time?.utc) s.noTime++
-      if (time?.warnings.includes('ambiguous-local-time')) s.ambiguous++
-      if (time?.warnings.includes('offset-conflict')) s.conflict++
-      if (p.offsetTimeOriginal) {
-        s.recorded++
-        if (!s.offsets.includes(p.offsetTimeOriginal)) s.offsets.push(p.offsetTimeOriginal)
-      }
-      // EXIF date strings sort chronologically.
-      if (p.captureTime && (s.first === null || p.captureTime < s.first)) s.first = p.captureTime
-      stats.set(p.cameraKey, s)
-    }
-    for (const s of stats.values()) s.offsets.sort()
-    return stats
-  }, [libraryPhotos, utcs])
+  const cameraStats = useMemo(() => statsByCamera(libraryPhotos ?? [], utcs), [libraryPhotos, utcs])
 
-  const timeLabels = useMemo(() => {
-    const labels = new Map<string, CameraTimeLabel>()
-    for (const camera of library?.cameras ?? []) {
-      const s = cameraSettings[camera.key]
-      const stats = cameraStats.get(camera.key)
-      if (stats && allRecorded(s, stats, camera.count)) {
-        labels.set(camera.key, {
-          text: `Saved in photos: ${stats.offsets.map(offsetLabel).join(', ')}`,
-          unconfirmed: false,
-          fromPhotos: true,
-        })
-        continue
-      }
-      const changes = s.segments.length - 1
-      labels.set(camera.key, {
-        text: `${tzLabel(s.segments[0].tz)}${changes ? ` + ${changes} change${changes === 1 ? '' : 's'}` : ''}`,
-        unconfirmed: !s.confirmed,
-        fromPhotos: false,
-      })
-    }
-    return labels
-  }, [library, cameraSettings, cameraStats])
+  const timeLabels = useMemo(
+    () => cameraTimeLabels(library?.cameras ?? [], cameraSettings, cameraStats),
+    [library, cameraSettings, cameraStats],
+  )
 
   // Photos whose UTC the fetched Dawarich range can't judge (user decision: never before/after).
   const outside = useMemo(() => {
@@ -627,16 +585,7 @@ export default function App(): React.JSX.Element {
                           ),
                         }))
                       }
-                      stats={
-                        cameraStats.get(selectedCamera.key) ?? {
-                          noTime: 0,
-                          ambiguous: 0,
-                          conflict: 0,
-                          recorded: 0,
-                          offsets: [],
-                          first: null,
-                        }
-                      }
+                      stats={cameraStats.get(selectedCamera.key) ?? EMPTY_CAMERA_STATS}
                       selectedCaptureTime={
                         selected?.cameraKey === selectedCamera.key ? selected.captureTime : null
                       }
