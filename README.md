@@ -248,21 +248,22 @@ Stecknadel checks GitHub for a new version when it starts, and every six hours.
 
 - Your photos and your track stay on your computer. Stecknadel uploads nothing.
 - Stecknadel only connects to the Dawarich server you enter, the map server you choose, and GitHub, to check for updates.
-- Your API key is encrypted by your system and is never shown in the window.
+- Your API key is encrypted by your system and is never shown in the window. Stecknadel only unlocks it when it talks to Dawarich, so macOS may ask for your login password the first time you connect in each session.
 - Stecknadel only accepts a plain `http://` Dawarich address for a server on your computer or your local network.
 
 ## If something looks wrong
 
-| What you see                                       | What to try                                                                                |
-| -------------------------------------------------- | ------------------------------------------------------------------------------------------ |
-| No pins on the map                                 | Load a track.                                                                              |
-| All photos from one camera are in the wrong area   | That camera's time zone is wrong. Pick the right one, or use **Find offset** on one photo. |
-| A camera's photos are a little off along the route | The clock was fast or slow. Use **Find offset**.                                           |
-| A photo is "In a track gap"                        | The phone recorded nothing then. Use **Place on map**.                                     |
-| A photo is "Outside the fetched range"             | Click **Fetch wider range**.                                                               |
-| The **Write** button is greyed out                 | Hover it. It says why, for example "No photo in view has a position to write".             |
-| The report shows a failed photo                    | Read its message. Common causes: the file is read-only, or it changed after you loaded it. |
-| A HEIC photo has no thumbnail                      | The pin, status and metadata still work.                                                   |
+| What you see                                       | What to try                                                                                                                                     |
+| -------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| No pins on the map                                 | Load a track.                                                                                                                                   |
+| All photos from one camera are in the wrong area   | That camera's time zone is wrong. Pick the right one, or use **Find offset** on one photo.                                                      |
+| A camera's photos are a little off along the route | The clock was fast or slow. Use **Find offset**.                                                                                                |
+| A photo is "In a track gap"                        | The phone recorded nothing then. Use **Place on map**.                                                                                          |
+| A photo is "Outside the fetched range"             | Click **Fetch wider range**.                                                                                                                    |
+| The **Write** button is greyed out                 | Hover it. It says why, for example "No photo in view has a position to write".                                                                  |
+| The report shows a failed photo                    | Read its message. Common causes: the file is read-only, or it changed after you loaded it.                                                      |
+| A HEIC photo has no thumbnail                      | The pin, status and metadata still work.                                                                                                        |
+| macOS asks for your login password every time      | The app is not signed with an Apple certificate, so the keychain forgets your “Always Allow”. Allow it, or load a GPX file instead of Dawarich. |
 
 ## Known limits
 
