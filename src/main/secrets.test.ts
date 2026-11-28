@@ -44,7 +44,7 @@ describe('Secrets', () => {
     expect(await secrets.getKey()).toBeNull()
   })
 
-  it('treats an undecryptable file as no key', async () => {
+  it('treats an undecryptable file as no key, but still reports a saved one', async () => {
     const file = join(dir, 'secrets.bin')
     await new Secrets(file, fakeStorage()).setKey(KEY)
     const other = new Secrets(file, {
@@ -53,6 +53,27 @@ describe('Secrets', () => {
         throw new Error('wrong keychain')
       },
     })
-    expect(await other.hasKey()).toBe(false)
+    expect(await other.getKey()).toBeNull()
+    // Saving is not reading: the file is there, so the UI must not claim there is no key.
+    expect(await other.hasKey()).toBe(true)
+  })
+
+  it('answers hasKey without unlocking the keychain, and decrypts once per run', async () => {
+    const file = join(dir, 'secrets.bin')
+    const decrypts: Buffer[] = []
+    const storage: SafeStorageLike = {
+      ...fakeStorage(),
+      decryptString: (encrypted) => {
+        decrypts.push(encrypted)
+        return fakeStorage().decryptString(encrypted)
+      },
+    }
+    await new Secrets(file, fakeStorage()).setKey(KEY)
+    const secrets = new Secrets(file, storage)
+    expect(await secrets.hasKey()).toBe(true)
+    expect(decrypts).toHaveLength(0)
+    expect(await secrets.getKey()).toBe(KEY)
+    expect(await secrets.getKey()).toBe(KEY)
+    expect(decrypts).toHaveLength(1)
   })
 })

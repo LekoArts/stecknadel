@@ -108,8 +108,13 @@ export function createHandlers(deps: HandlerDeps): Handlers {
 
   const keyOrStored = async (key: string | undefined): Promise<string> => {
     const resolved = key?.trim() || (await secrets.getKey())
-    if (!resolved) throw new DawarichError('Enter your Dawarich API key')
-    return resolved
+    if (resolved) return resolved
+    if (await secrets.hasKey()) {
+      throw new DawarichError(
+        'Couldn’t unlock the saved Dawarich API key. Enter it again, or allow Keychain access when asked',
+      )
+    }
+    throw new DawarichError('Enter your Dawarich API key')
   }
 
   return {

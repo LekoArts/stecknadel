@@ -1,4 +1,4 @@
-import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises'
 import { dirname } from 'node:path'
 
 /** The subset of Electron's `safeStorage` used here (injected so it can be mocked). */
@@ -21,6 +21,9 @@ export class SecretsUnavailableError extends Error {
  * only ever leaves main as the bearer header; the renderer sees `hasKey()`.
  */
 export class Secrets {
+  /** Decrypted once per run: every decrypt asks the OS keychain, which may prompt the user. */
+  private cached: string | null = null
+
   constructor(
     private readonly file: string,
     private readonly storage: SafeStorageLike,
@@ -37,9 +40,11 @@ export class Secrets {
     const tmp = `${this.file}.tmp`
     await writeFile(tmp, encrypted, { mode: 0o600 })
     await rename(tmp, this.file)
+    this.cached = key
   }
 
   async getKey(): Promise<string | null> {
+    if (this.cached !== null) return this.cached
     if (!this.storage.isEncryptionAvailable()) return null
     let encrypted: Buffer
     try {
@@ -48,17 +53,27 @@ export class Secrets {
       return null
     }
     try {
-      return this.storage.decryptString(encrypted)
+      this.cached = this.storage.decryptString(encrypted)
+      return this.cached
     } catch {
-      return null // e.g. encrypted under another OS user or keychain
+      return null // e.g. encrypted under another OS user or keychain, or the user denied access
     }
   }
 
+  /**
+   * Whether a key is saved. The file alone answers it: decrypting would unlock the OS keychain,
+   * which asks the user for their password on macOS. Only using the key should cost that.
+   */
   async hasKey(): Promise<boolean> {
-    return (await this.getKey()) !== null
+    try {
+      return (await stat(this.file)).size > 0
+    } catch {
+      return false
+    }
   }
 
   async clearKey(): Promise<void> {
+    this.cached = null
     await rm(this.file, { force: true })
   }
 }
