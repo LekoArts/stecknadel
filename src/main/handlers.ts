@@ -110,9 +110,10 @@ export function createHandlers(deps: HandlerDeps): Handlers {
     const resolved = key?.trim() || (await secrets.getKey())
     if (resolved) return resolved
     if (await secrets.hasKey()) {
-      throw new DawarichError(
-        'Couldn’t unlock the saved Dawarich API key. Enter it again, or allow Keychain access when asked',
-      )
+      const hint = secrets.available()
+        ? 'Enter it again, or allow Keychain access when asked'
+        : 'This computer offers no secure key storage, so the saved key can’t be read'
+      throw new DawarichError(`Couldn’t unlock the saved Dawarich API key. ${hint}`)
     }
     throw new DawarichError('Enter your Dawarich API key')
   }

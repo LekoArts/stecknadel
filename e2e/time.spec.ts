@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, type Page, test } from '@playwright/test'
 import { ExifTool } from 'exiftool-vendored'
-import { launchWithProfile, openFolder, pickZone } from './helpers/library'
+import { launchWithProfile, openFolder, pickZone, selectCamera } from './helpers/library'
 
 // Own instance: the module singleton cannot be reused once another spec in this worker ends it.
 const exiftool = new ExifTool()
@@ -39,13 +39,6 @@ async function timeLibrary(): Promise<string> {
 }
 
 test.afterAll(() => exiftool.end())
-
-const selectCamera = (page: Page, name: string) =>
-  page
-    .getByTestId('camera')
-    .filter({ hasText: name })
-    .getByRole('button', { name: new RegExp(`^${name}`) })
-    .click()
 
 const utcOf = (page: Page, name: string) =>
   page.getByTestId('photo-tile').filter({ hasText: name }).getByTestId('photo-utc')

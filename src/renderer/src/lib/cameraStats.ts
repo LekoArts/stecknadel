@@ -14,15 +14,15 @@ export interface CameraTimeStats {
   first: string | null
 }
 
-/** What a camera with no photos in the library shows. */
-export const EMPTY_CAMERA_STATS: CameraTimeStats = {
+/** What a camera with no photos in the library shows: shared, so it must never be written to. */
+export const EMPTY_CAMERA_STATS: Readonly<CameraTimeStats> = Object.freeze({
   noTime: 0,
   ambiguous: 0,
   conflict: 0,
   recorded: 0,
   offsets: [],
   first: null,
-}
+})
 
 /** What a camera's photos carry: capture-time problems, recorded offsets, earliest photo. */
 export function cameraStats(

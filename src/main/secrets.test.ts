@@ -76,4 +76,36 @@ describe('Secrets', () => {
     expect(await secrets.getKey()).toBe(KEY)
     expect(decrypts).toHaveLength(1)
   })
+
+  it('decrypts once when several callers ask before the keychain answers', async () => {
+    const file = join(dir, 'secrets.bin')
+    let decrypts = 0
+    const storage: SafeStorageLike = {
+      ...fakeStorage(),
+      decryptString: (encrypted) => {
+        decrypts++
+        return fakeStorage().decryptString(encrypted)
+      },
+    }
+    await new Secrets(file, fakeStorage()).setKey(KEY)
+    const secrets = new Secrets(file, storage)
+    expect(await Promise.all([secrets.getKey(), secrets.getKey(), secrets.getKey()])).toEqual([
+      KEY,
+      KEY,
+      KEY,
+    ])
+    expect(decrypts).toBe(1)
+  })
+
+  it('returns the newest key after a replace and none after a clear', async () => {
+    const file = join(dir, 'secrets.bin')
+    const secrets = new Secrets(file, fakeStorage())
+    await secrets.setKey('first-key')
+    expect(await secrets.getKey()).toBe('first-key')
+    await secrets.setKey('second-key')
+    expect(await secrets.getKey()).toBe('second-key')
+    expect(await new Secrets(file, fakeStorage()).getKey()).toBe('second-key')
+    await secrets.clearKey()
+    expect(await secrets.getKey()).toBeNull()
+  })
 })

@@ -23,6 +23,8 @@ export class SecretsUnavailableError extends Error {
 export class Secrets {
   /** Decrypted once per run: every decrypt asks the OS keychain, which may prompt the user. */
   private cached: string | null = null
+  /** A decrypt in flight, shared by everything that asks while the keychain prompt is open. */
+  private pending: Promise<string | null> | null = null
 
   constructor(
     private readonly file: string,
@@ -45,6 +47,16 @@ export class Secrets {
 
   async getKey(): Promise<string | null> {
     if (this.cached !== null) return this.cached
+    this.pending ??= this.decryptStored().finally(() => {
+      this.pending = null
+    })
+    const key = await this.pending
+    // A `setKey` during the decrypt already saved a newer key; keep that one.
+    if (key !== null && this.cached === null) this.cached = key
+    return this.cached ?? key
+  }
+
+  private async decryptStored(): Promise<string | null> {
     if (!this.storage.isEncryptionAvailable()) return null
     let encrypted: Buffer
     try {
@@ -53,8 +65,7 @@ export class Secrets {
       return null
     }
     try {
-      this.cached = this.storage.decryptString(encrypted)
-      return this.cached
+      return this.storage.decryptString(encrypted)
     } catch {
       return null // e.g. encrypted under another OS user or keychain, or the user denied access
     }
@@ -74,6 +85,7 @@ export class Secrets {
 
   async clearKey(): Promise<void> {
     this.cached = null
+    this.pending = null
     await rm(this.file, { force: true })
   }
 }
