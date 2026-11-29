@@ -55,10 +55,11 @@ test('panels resize, hide, snap shut and come back at their size after a relaunc
     await expect(metadata).toHaveCount(0)
     const canvas = page.locator('canvas.maplibregl-canvas')
     const windowWidth = await page.evaluate(() => innerWidth)
-    // MapLibre follows its container a frame later.
+    // MapLibre follows its container a frame later. The map card is inset by the outer
+    // padding and the two collapsed panels' gutters.
     await expect
       .poll(async () => (await canvas.boundingBox())?.width ?? 0)
-      .toBeGreaterThan(windowWidth - 4)
+      .toBeGreaterThan(windowWidth - 32)
     const fullWidth = (await canvas.boundingBox())?.width ?? 0
 
     // Map only remembers what was open: here nothing, so it opens everything.

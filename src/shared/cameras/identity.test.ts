@@ -15,7 +15,7 @@ describe('cameraIdentity', () => {
     expect(a.key).toBe('serial:RICOH IMAGING COMPANY, LTD.|0012345')
     expect(b.key).toBe('serial:RICOH IMAGING COMPANY, LTD.|0029999')
     expect(a.key).not.toBe(b.key)
-    expect(a.defaultName).toBe('RICOH GR IV (…2345)')
+    expect(a.defaultName).toBe('RICOH GR IV')
   })
 
   it('uses the X-T5 ExifIFD serial', () => {
@@ -28,11 +28,11 @@ describe('cameraIdentity', () => {
     expect(id).toMatchObject({
       key: 'serial:FUJIFILM|3A000042',
       serial: '3A000042',
-      defaultName: 'X-T5 (…0042)',
+      defaultName: 'X-T5',
     })
   })
 
-  it('keys the Sony maker-note byte-string serial, ignoring its spaces for display', () => {
+  it('keys the Sony maker-note byte-string serial and keeps it verbatim', () => {
     const id = cameraIdentity({
       Make: 'SONY',
       Model: 'ILCE-7M3',
@@ -40,7 +40,8 @@ describe('cameraIdentity', () => {
     })
     expect(id).toMatchObject({
       key: 'serial:SONY|110 255 0 0 170 9',
-      defaultName: 'ILCE-7M3 (…1709)',
+      serial: '110 255 0 0 170 9',
+      defaultName: 'ILCE-7M3',
     })
   })
 

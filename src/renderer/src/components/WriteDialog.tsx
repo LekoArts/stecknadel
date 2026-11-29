@@ -166,8 +166,8 @@ export function WriteDialog({
         <Button
           ref={buttonRef}
           size="sm"
-          // As tall as the panel toggle bar beside it (32 px buttons + padding + border).
-          className="h-[38px] px-4 shadow-sm has-[>svg]:px-3.5"
+          // Same outer geometry as the panel toggle bar beside it.
+          className="h-[38px] rounded-lg px-3.5 shadow-sm"
           disabled={!snapshot || previewRunning || button.writable.length === 0}
           onClick={() => setOpen(true)}
           data-testid="write-button"

@@ -23,8 +23,11 @@ test('window opens with the security baseline', async () => {
     expect(renderer.process).toBe('undefined')
     expect(renderer.debug).toBe(false)
     expect(renderer.api.sort()).toEqual([
+      'cameraMenu',
       'choosePmtiles',
       'cleanupBackups',
+      'clearPhotos',
+      'clearTrack',
       'dismissWrite',
       'exportReport',
       'fetchDawarich',

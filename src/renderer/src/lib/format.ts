@@ -5,7 +5,14 @@ export function formatCaptureTime(captureTime: string, offset: string | null): s
   return offset ? `${text} ${offset.replace('-', '−')}` : text
 }
 
-/** `2026-11-02T05:42:49Z` → `2026-11-02 05:42` (the caller says it's UTC). */
+/**
+ * `2026-11-02T05:42:49Z` → the shortest date and time in the user's OS format, in UTC:
+ * `11/2/26, 5:42 AM` for en-US, `02.11.26, 05:42` for de-DE (the caller says it's UTC).
+ */
 export function formatUtc(iso: string): string {
-  return iso.slice(0, 16).replace('T', ' ')
+  return new Intl.DateTimeFormat(undefined, {
+    dateStyle: 'short',
+    timeStyle: 'short',
+    timeZone: 'UTC',
+  }).format(new Date(iso))
 }

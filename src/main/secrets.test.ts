@@ -2,7 +2,7 @@ import { mkdtemp, readFile, rm, stat } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { type SafeStorageLike, Secrets, SecretsUnavailableError } from './secrets'
+import { type SafeStorageLike, Secrets, SecretsUnavailableError, testSafeStorage } from './secrets'
 
 const KEY = 'dawarich-secret-key'
 
@@ -23,6 +23,13 @@ beforeEach(async () => {
 afterEach(() => rm(dir, { recursive: true, force: true }))
 
 describe('Secrets', () => {
+  it('round-trips through the test storage without the OS keychain', async () => {
+    const secrets = new Secrets(join(dir, 'secrets.bin'), testSafeStorage)
+    expect(secrets.available()).toBe(true)
+    await secrets.setKey(KEY)
+    expect(await secrets.getKey()).toBe(KEY)
+  })
+
   it('round-trips the key through safeStorage, never storing it in plain text', async () => {
     const file = join(dir, 'userData/secrets.bin')
     const secrets = new Secrets(file, fakeStorage())

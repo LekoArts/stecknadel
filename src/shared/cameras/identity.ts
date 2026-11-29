@@ -51,7 +51,9 @@ export function cameraIdentity(tags: CameraTags): CameraIdentity {
       make,
       model,
       serial,
-      defaultName: `${label} (…${serial.replace(/\s+/g, '').slice(-4)})`,
+      // The serial stays out of the row: two bodies of one model would be told apart by four
+      // digits and nothing else. The row shows the model; the serial is in its context menu.
+      defaultName: label,
     }
   }
 

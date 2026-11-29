@@ -4,28 +4,48 @@
 @custom-variant dark (&:is(.dark *));
 
 :root {
-  --radius: 1rem;
+  --radius: 1.5rem;
   --background: oklch(1 0 0);
   --foreground: oklch(0.145 0 0);
   --card: oklch(1 0 0);
   --card-foreground: oklch(0.145 0 0);
   --popover: oklch(1 0 0);
   --popover-foreground: oklch(0.145 0 0);
-  --primary: oklch(0.205 0 0);
+  --primary: oklch(0.55 0.225 262);
   --primary-foreground: oklch(0.985 0 0);
   --secondary: oklch(0.97 0 0);
   --secondary-foreground: oklch(0.205 0 0);
   --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(52.081% 0.00006 271.152);
+  --muted-foreground: oklch(48.55% 0.00006 271.152);
   --accent: oklch(0.97 0 0);
   --accent-foreground: oklch(0.205 0 0);
   --destructive: oklch(0.577 0.245 27.325);
   --border: oklch(0.922 0 0);
   --input: oklch(0.922 0 0);
-  --ring: oklch(0.708 0 0);
+  --ring: oklch(0.55 0.18 262);
   --sidebar: oklch(0.985 0 0);
   --sidebar-foreground: oklch(0.145 0 0);
   --sidebar-border: oklch(0.922 0 0);
+  /* The gap around and between the panel cards. `p-panel-gutter`, `w-panel-gutter`, … */
+  --panel-gutter: 0.5rem;
+  --panel-gutter-color: oklch(95.487% 0.01003 267.406);
+  /* Equal padding on every side inside a card. `p-panel-pad`, `px-panel-pad`, … */
+  --panel-pad: 0.75rem;
+  /* The faint inner edge that gives a card its shape on the gutter: `panel-edge`. */
+  --panel-edge: oklch(0 0 0 / 10%);
+  /* A short, soft lift so cards sit above the gutter: `shadow-panel`. */
+  --panel-shadow: 0 1px 2px oklch(0 0 0 / 4%), 0 2px 8px -2px oklch(0 0 0 / 6%);
+  /* The primary button is a small slab, lit from above: `primary-slab`. The gradient is only a
+     few steps wide — a hard top-to-bottom ramp reads as gloss, a narrow one as a solid key. */
+  --primary-top: oklch(0.575 0.215 262);
+  --primary-bottom: oklch(0.515 0.225 262);
+  /* A hair darker than the fill, so the edge stays crisp against the page. */
+  --primary-edge: oklch(46.066% 0.18693 262.094);
+  /* The bright hairline just under the top edge, and the sheen above the middle. */
+  --primary-hairline: oklch(1 0 0 / 20%);
+  --primary-sheen: oklch(1 0 0 / 10%);
+  /* Lifts the key off the page; the focus ring still draws over it. */
+  --primary-drop: 0 1px 2px oklch(0.25 0.12 262 / 30%);
 }
 
 .dark {
@@ -35,8 +55,8 @@
   --card-foreground: oklch(0.985 0 0);
   --popover: oklch(0.205 0 0);
   --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.922 0 0);
-  --primary-foreground: oklch(0.205 0 0);
+  --primary: oklch(0.56 0.225 262);
+  --primary-foreground: oklch(0.99 0 0);
   --secondary: oklch(0.269 0 0);
   --secondary-foreground: oklch(0.985 0 0);
   --muted: oklch(0.269 0 0);
@@ -46,10 +66,21 @@
   --destructive: oklch(0.704 0.191 22.216);
   --border: oklch(1 0 0 / 10%);
   --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.556 0 0);
+  --ring: oklch(0.6 0.19 262);
   --sidebar: oklch(0.205 0 0);
   --sidebar-foreground: oklch(0.985 0 0);
   --sidebar-border: oklch(1 0 0 / 10%);
+  --panel-gutter-color: oklch(30.117% 0.00947 268.373);
+  --panel-edge: oklch(1 0 0 / 10%);
+  --panel-shadow: 0 1px 2px oklch(0 0 0 / 45%), 0 2px 10px -2px oklch(0 0 0 / 35%);
+  --primary-top: oklch(0.58 0.215 262);
+  --primary-bottom: oklch(0.525 0.225 262);
+  /* Lighter than the fill here: on a dark page a bright bevel reads as the edge. */
+  --primary-edge: oklch(0.68 0.19 262 / 55%);
+  --primary-hairline: oklch(1 0 0 / 24%);
+  --primary-sheen: oklch(1 0 0 / 12%);
+  /* Its own glow, so the key separates from the dark page and from the map's blue. */
+  --primary-drop: 0 1px 2px oklch(0 0 0 / 45%), 0 2px 8px oklch(0.5 0.22 262 / 35%);
 }
 
 @theme inline {
@@ -78,6 +109,54 @@
   --color-sidebar: var(--sidebar);
   --color-sidebar-foreground: var(--sidebar-foreground);
   --color-sidebar-border: var(--sidebar-border);
+  --spacing-panel-gutter: var(--panel-gutter);
+  --spacing-panel-pad: var(--panel-pad);
+  --color-panel-gutter: var(--panel-gutter-color);
+  --color-panel-edge: var(--panel-edge);
+  --shadow-panel: var(--panel-shadow);
+}
+
+/* The card edge: a 1px line drawn as an overlay, because `outline` follows the border
+   radius but not the squircle corners the cards actually have. */
+@utility panel-edge {
+  position: relative;
+
+  &::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    border: 1px solid var(--panel-edge);
+    border-radius: inherit;
+    /* `*` does not reach pseudo-elements, so the corner shape has to be inherited. */
+    corner-shape: inherit;
+    pointer-events: none;
+  }
+}
+
+/* The primary button: a top-lit gradient, a darker (or, in dark mode, lighter) inner edge,
+   a bright hairline under the top edge, and a sheen across the upper half — enough plastic to
+   read as a raised key without moving the type. The gloss sits in a negative-z pseudo so the
+   label is painted over it, not washed by it. */
+@utility primary-slab {
+  position: relative;
+  isolation: isolate;
+  background-image: linear-gradient(180deg, var(--primary-top), var(--primary-bottom));
+
+  &::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: inherit;
+    /* `*` does not reach pseudo-elements, so the corner shape has to be inherited. */
+    corner-shape: inherit;
+    pointer-events: none;
+    background-image: linear-gradient(180deg, var(--primary-sheen), transparent 38%);
+    box-shadow:
+      inset 0 0 0 1px var(--primary-edge),
+      inset 0 1px 0 var(--primary-hairline);
+  }
 }
 
 @layer base {

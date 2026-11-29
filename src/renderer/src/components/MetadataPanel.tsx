@@ -44,12 +44,12 @@ export function MetadataPanel({ photo }: { photo: PhotoSummary | null }): React.
   }, [state, filter])
 
   if (!photo) {
-    return <p className="px-4 py-3 text-muted-foreground">Select a photo to see its metadata.</p>
+    return <p className="p-panel-pad text-muted-foreground">Select a photo to see its metadata.</p>
   }
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <div className="border-b px-4 py-3">
+      <div className="border-b p-panel-pad">
         <h2 className="truncate font-medium" title={photo.name}>
           {photo.name}
         </h2>
@@ -62,7 +62,10 @@ export function MetadataPanel({ photo }: { photo: PhotoSummary | null }): React.
           className="mt-2 h-8 w-full rounded-md border bg-background px-2 text-sm outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
         />
       </div>
-      <div data-testid="metadata" className="min-h-0 flex-1 overflow-y-auto px-4 pb-2 text-xs">
+      <div
+        data-testid="metadata"
+        className="min-h-0 flex-1 overflow-y-auto px-panel-pad pb-panel-pad text-xs"
+      >
         {state.status === 'loading' && <p className="pt-3 text-muted-foreground">Reading tags…</p>}
         {state.status === 'error' && (
           <p className="pt-3 text-destructive">Couldn’t read this file: {state.message}</p>
@@ -72,16 +75,20 @@ export function MetadataPanel({ photo }: { photo: PhotoSummary | null }): React.
         )}
         {filtered.map(([group, rows]) => (
           <section key={group} className="mb-3">
-            <h3 className="sticky top-0 z-10 -mx-4 mb-1 border-y bg-muted px-4 py-1 font-semibold text-foreground shadow-xs">
+            <h3 className="sticky top-0 z-10 -mx-panel-pad mb-1 border-y bg-muted px-panel-pad py-1 font-semibold text-foreground shadow-xs">
               {group}
             </h3>
-            <dl className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-x-2">
+            <dl className="flex flex-col">
               {rows.map(([tag, value]) => (
-                <div key={tag} className="contents">
-                  <dt className="truncate py-0.5 text-muted-foreground" title={tag}>
+                // A row of its own (not `contents`) so the alternating stripe can paint across it.
+                <div
+                  key={tag}
+                  className="-mx-panel-pad grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-x-2 px-panel-pad py-0.5 even:bg-muted/50 dark:even:bg-muted/40"
+                >
+                  <dt className="truncate text-muted-foreground" title={tag}>
                     {tag}
                   </dt>
-                  <dd className="select-text break-words py-0.5">{value}</dd>
+                  <dd className="select-text break-words">{value}</dd>
                 </div>
               ))}
             </dl>

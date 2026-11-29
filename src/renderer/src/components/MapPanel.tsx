@@ -173,12 +173,12 @@ export function MapPanel({
     >
       {empty && (
         <div className="pointer-events-none absolute inset-0 grid place-items-center">
-          <div className="rounded-lg bg-background/50 px-5 py-4 text-center shadow-sm backdrop-blur-sm">
-            <h1 className="font-semibold text-2xl tracking-tight">Stecknadel</h1>
+          <div className="rounded-lg bg-background/70 px-5 py-4 text-center shadow-sm backdrop-blur-sm">
+            <h1 className="font-semibold text-2xl tracking-tight">
+              {library ? 'Select a track' : 'Open a folder'}
+            </h1>
             <p className="mt-1 text-muted-foreground">
-              {library
-                ? 'Open a GPX file or fetch from Dawarich'
-                : 'Open a folder of photos to get started'}
+              {library ? 'Open a GPX file or fetch from Dawarich' : 'Choose your photos'}
             </p>
           </div>
         </div>
@@ -373,7 +373,7 @@ export function MapPanel({
       {counts.size > 0 && (
         <ul
           data-testid="legend"
-          className="absolute bottom-8 left-3 flex flex-col gap-0.5 rounded-lg border bg-background/95 px-3 py-2 text-xs shadow-sm"
+          className="absolute bottom-3 left-3 flex flex-col gap-0.5 rounded-lg border bg-background/95 px-3 py-2 text-xs shadow-sm"
         >
           {[...counts]
             .sort((a, b) => b[1] - a[1])

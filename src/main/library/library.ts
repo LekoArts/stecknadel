@@ -144,6 +144,18 @@ export class Library {
     return this.root === null ? Promise.resolve(null) : this.load(this.root, onProgress)
   }
 
+  /**
+   * Drops the open folder: no photos, no cameras, nothing to resolve. A load still in flight is
+   * superseded, and the new load ID retires main's preview cache for the old folder.
+   */
+  clear(): void {
+    this.generation += 1
+    this.loaded = this.generation
+    this.root = null
+    this.photos.clear()
+    this.cameras.clear()
+  }
+
   /** Changes whenever a new folder finishes loading. */
   get loadId(): number {
     return this.loaded

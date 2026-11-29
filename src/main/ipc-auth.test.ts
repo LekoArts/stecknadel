@@ -71,6 +71,7 @@ beforeAll(async () => {
       chooseGpxFile,
       choosePmtilesFile,
       chooseReportFile: async () => join(dir, 'report.csv'),
+      showCameraMenu: async () => null,
       journalDir: join(dir, 'userData/journal'),
       send: () => {},
     }),
@@ -181,6 +182,21 @@ describe('IPC authorization', () => {
     await expect(
       invoke('saveDawarichSettings', { url: 'https://dawarich.example.com/' }),
     ).resolves.toMatchObject({ hasKey: true })
+  })
+
+  it('clears the photos and the track so the user can start over', async () => {
+    chooseGpxFile.mockResolvedValueOnce(join(__dirname, '../../test/fixtures/synthetic-trip.gpx'))
+    await invoke('loadGpx')
+    await invoke('clearTrack')
+    await expect(invoke('getTrackState')).resolves.toMatchObject({ track: null })
+
+    chooseFolder.mockResolvedValueOnce(dir)
+    const snapshot = (await invoke('openFolder')) as { photos: { id: string }[] }
+    const id = snapshot.photos[0]?.id
+    await invoke('clearPhotos')
+    await expect(invoke('getThumbnail', { id })).rejects.toThrow(/Unknown photo/)
+    // Nothing is open any more: a reload has nothing to read.
+    await expect(invoke('reloadFolder')).resolves.toBeNull()
   })
 
   it('returns null without loading anything when the folder dialog is cancelled', async () => {

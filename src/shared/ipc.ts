@@ -77,6 +77,11 @@ export const ipcContract = {
     input: z.strictObject({ key: z.string().min(1).max(500), name: z.string().max(100) }),
     output: z.custom<CameraSummary[]>(),
   },
+  /** The camera row's native context menu: shows the body's serial, renames or copies it. */
+  cameraMenu: {
+    input: z.strictObject({ key: z.string().min(1).max(500) }),
+    output: z.enum(['rename', 'copy']).nullable(),
+  },
   getTrackState: {
     input: z.undefined(),
     output: z.custom<{ track: TrackSummary | null; dawarich: DawarichState }>(),
@@ -163,6 +168,16 @@ export const ipcContract = {
     input: z.undefined(),
     output: z.custom<LibrarySnapshot | null>(),
   },
+  /** Drops the open folder so the user can start over with another one. */
+  clearPhotos: {
+    input: z.undefined(),
+    output: z.custom<null>(),
+  },
+  /** Drops the loaded track; the photos stay. */
+  clearTrack: {
+    input: z.undefined(),
+    output: z.custom<null>(),
+  },
   /** Recent writes that can still be restored or have backups. */
   listWrites: {
     input: z.undefined(),
@@ -212,6 +227,9 @@ export type UpdateState =
 
 /** A View menu panel command. */
 export type PanelCommand = 'cameras' | 'photos' | 'metadata' | 'map-only'
+
+/** What the camera row's context menu returned. */
+export type CameraMenuAction = 'rename' | 'copy'
 
 /** main → renderer events. */
 export interface IpcEvents {

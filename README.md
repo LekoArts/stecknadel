@@ -96,7 +96,7 @@ Click a camera in the left sidebar. Its time settings appear under **Camera time
 - **Use the time zone saved in each photo.** Some cameras store the offset in every photo. Stecknadel then uses it. If it disagrees with the zone you picked, the photo shows a warning.
 - **Copy from camera.** If two cameras were set the same way, copy one camera's zones and zone changes to the other. Each camera keeps its own clock drift.
 
-Camera time settings last until you close the app. Camera names are kept: hover over a camera and click the pencil to rename it.
+Camera time settings last until you close the app. Camera names are kept: right-click a camera to rename it, or to copy its serial number.
 
 ## Fix a photo in the wrong place
 

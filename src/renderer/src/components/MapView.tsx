@@ -97,6 +97,18 @@ function pinFeatures(pins: MapPin[], coords: Map<string, Coords>, selectedId: st
   }
 }
 
+/**
+ * The basemap turns buildings into extruded blocks from zoom 14. This map reads positions, not
+ * shapes, and the blocks cover the track at street zoom, so the flat footprints stay.
+ */
+function flattenBuildings(map: maplibregl.Map): void {
+  for (const layer of map.getStyle().layers ?? []) {
+    if (layer.type === 'fill-extrusion') {
+      map.setLayoutProperty(layer.id, 'visibility', 'none')
+    }
+  }
+}
+
 function addLayers(map: maplibregl.Map): void {
   if (map.getSource('track')) return
   map.addSource('track', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } })
@@ -172,6 +184,7 @@ export function MapView({
     map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'bottom-right')
     map.on('style.load', () => {
       styleLoading.current = false
+      flattenBuildings(map)
       addLayers(map)
       setStyleVersion((v) => v + 1)
     })

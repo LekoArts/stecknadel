@@ -73,7 +73,7 @@ export function CameraTimePanel({
     <section
       aria-label={`Time settings for ${camera.name}`}
       data-testid="camera-time"
-      className="flex flex-col gap-3 border-t px-4 py-3"
+      className="flex flex-col gap-3 border-t px-2 py-3"
     >
       <div className="flex items-center gap-2">
         <h2 className="flex-1 truncate font-medium">Camera time</h2>

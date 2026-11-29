@@ -58,6 +58,16 @@ const samples: { [K in IpcName]: { valid: unknown[]; invalid: unknown[] } } = {
       { key: 'k', name: 'x', path: '/tmp/cameras.json' },
     ],
   },
+  cameraMenu: {
+    valid: [{ key: 'serial:FUJIFILM|3A000042' }, { key: 'unknown' }],
+    invalid: [
+      undefined,
+      {},
+      { key: '' },
+      { key: 'k', serial: '3A000042' },
+      { key: 'k', path: '/tmp/cameras.json' },
+    ],
+  },
   getTrackState: { valid: [undefined], invalid: [null, {}, { path: '/tmp/t.gpx' }] },
   loadGpx: { valid: [undefined], invalid: [null, '/tmp/t.gpx', { path: '/tmp/t.gpx' }] },
   saveDawarichSettings: {
@@ -167,6 +177,8 @@ const samples: { [K in IpcName]: { valid: unknown[]; invalid: unknown[] } } = {
   exportReport: { valid: [undefined], invalid: [{}, '/tmp/report.csv'] },
   listWrites: { valid: [undefined], invalid: [{}, null] },
   reloadFolder: { valid: [undefined], invalid: [{}, { folder: '/etc' }] },
+  clearPhotos: { valid: [undefined], invalid: [{}, null] },
+  clearTrack: { valid: [undefined], invalid: [{}, { id: PHOTO }] },
   inspectWrite: { valid: [{ writeId: WRITE_ID }], invalid: badWriteRefs },
   restoreValues: {
     valid: [{ writeId: WRITE_ID, confirmInterrupted: false }],

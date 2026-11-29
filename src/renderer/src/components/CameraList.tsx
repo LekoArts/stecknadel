@@ -1,7 +1,6 @@
 import type { CameraTimeLabel } from '@renderer/lib/cameraStats'
 import { cn } from '@renderer/lib/utils'
 import type { CameraSummary } from '@shared/library'
-import { Pencil } from 'lucide-react'
 import { useState } from 'react'
 
 interface CameraListProps {
@@ -22,7 +21,7 @@ export function CameraList({
   onRename,
 }: CameraListProps): React.JSX.Element {
   return (
-    <ul className="flex flex-col gap-0.5 px-2" aria-label="Camera list">
+    <ul className="flex flex-col gap-0.5" aria-label="Camera list">
       <li>
         <button
           type="button"
@@ -31,7 +30,7 @@ export function CameraList({
           className={rowClass(selectedKey === null)}
         >
           <span className="flex-1 truncate">All cameras</span>
-          <span className="text-muted-foreground tabular-nums">{total}</span>
+          <CountBadge count={total} />
         </button>
       </li>
       {cameras.map((camera) => (
@@ -51,8 +50,9 @@ export function CameraList({
 const rowClass = (selected: boolean): string =>
   cn(
     'flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left outline-none',
-    'hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50',
-    selected && 'bg-accent font-medium',
+    'focus-visible:ring-[3px] focus-visible:ring-ring/50',
+    // A selected row keeps its tint on hover: the pointer must not hide what is selected.
+    selected ? 'bg-primary/10 font-medium' : 'hover:bg-accent',
   )
 
 function CameraRow({
@@ -73,6 +73,14 @@ function CameraRow({
   const [error, setError] = useState<string | null>(null)
   const renamed = camera.name !== camera.defaultName
 
+  const openMenu = async (): Promise<void> => {
+    const action = await window.stecknadel.cameraMenu({ key: camera.key })
+    if (action !== 'rename') return
+    setDraft(camera.name)
+    setError(null)
+    setEditing(true)
+  }
+
   const commit = async (): Promise<void> => {
     if (draft.trim() === camera.name) {
       setEditing(false)
@@ -88,7 +96,7 @@ function CameraRow({
   }
 
   return (
-    <li data-testid="camera" data-camera-key={camera.key} className="group relative">
+    <li data-testid="camera" data-camera-key={camera.key}>
       {editing ? (
         <form
           className="px-2 py-1"
@@ -122,6 +130,17 @@ function CameraRow({
           type="button"
           aria-pressed={selected}
           onClick={onSelect}
+          onContextMenu={(e) => {
+            e.preventDefault()
+            void openMenu()
+          }}
+          onKeyDown={(e) => {
+            // The keyboard's context-menu key, and Shift+F10 where the OS maps it.
+            if (e.key === 'ContextMenu' || (e.key === 'F10' && e.shiftKey)) {
+              e.preventDefault()
+              void openMenu()
+            }
+          }}
           className={rowClass(selected)}
         >
           <span className="flex min-w-0 flex-1 flex-col">
@@ -151,23 +170,20 @@ function CameraRow({
               {camera.recordsOffsets && !time?.fromPhotos && <Badge>Records offsets</Badge>}
             </span>
           </span>
-          <span className="self-start text-muted-foreground tabular-nums">{camera.count}</span>
-        </button>
-      )}
-      {!editing && (
-        <button
-          type="button"
-          aria-label={`Rename ${camera.name}`}
-          onClick={() => {
-            setDraft(camera.name)
-            setEditing(true)
-          }}
-          className="absolute right-9 top-1.5 grid size-6 place-items-center rounded-md text-muted-foreground opacity-0 outline-none hover:bg-background focus-visible:opacity-100 focus-visible:ring-[3px] focus-visible:ring-ring/50 group-hover:opacity-100"
-        >
-          <Pencil className="size-3.5" />
+          <span className="self-start">
+            <CountBadge count={camera.count} />
+          </span>
         </button>
       )}
     </li>
+  )
+}
+
+function CountBadge({ count }: { count: number }): React.JSX.Element {
+  return (
+    <span className="inline-flex h-4.5 min-w-4.5 shrink-0 items-center justify-center rounded-full bg-muted px-1 font-semibold text-[10px] text-muted-foreground leading-none tabular-nums shadow-xs outline outline-1 -outline-offset-1 outline-border/70">
+      {count}
+    </span>
   )
 }
 

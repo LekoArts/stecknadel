@@ -1,7 +1,15 @@
 import { readFile, writeFile } from 'node:fs/promises'
 import { basename } from 'node:path'
 import { effectivePhoto } from '@shared/effective'
-import type { DawarichState, IpcEventName, IpcEvents, IpcOutput, UpdateState } from '@shared/ipc'
+import type {
+  CameraMenuAction,
+  DawarichState,
+  IpcEventName,
+  IpcEvents,
+  IpcOutput,
+  UpdateState,
+} from '@shared/ipc'
+import type { CameraSummary } from '@shared/library'
 import type { MapSource, SettingsView } from '@shared/settings'
 import { summarizeTrack, type Track } from '@shared/track/types'
 import { reportCsv, type WriteReport } from '@shared/write'
@@ -39,6 +47,8 @@ export interface HandlerDeps {
   chooseGpxFile: () => Promise<string | null>
   choosePmtilesFile: () => Promise<string | null>
   chooseReportFile: () => Promise<string | null>
+  /** The camera row's native context menu (serial heading, rename, copy). */
+  showCameraMenu: (camera: CameraSummary) => Promise<CameraMenuAction | null>
   /** Where write journals live (`userData/journal`). */
   journalDir: string
   send: <E extends IpcEventName>(event: E, payload: IpcEvents[E]) => void
@@ -137,6 +147,11 @@ export function createHandlers(deps: HandlerDeps): Handlers {
       await deps.cameraNames.set(key, name)
       return library.cameraList()
     },
+    cameraMenu: async ({ key }) => {
+      const camera = library.cameraList().find((c) => c.key === key)
+      if (!camera) throw new Error('Unknown camera')
+      return deps.showCameraMenu(camera)
+    },
     getTrackState: async () => ({
       track: tracks.current ? summarizeTrack(tracks.current) : null,
       dawarich: await dawarichState(),
@@ -222,6 +237,15 @@ export function createHandlers(deps: HandlerDeps): Handlers {
       return true
     },
     reloadFolder: () => library.reload(),
+    clearPhotos: async () => {
+      library.clear()
+      return null
+    },
+    clearTrack: async () => {
+      tracks.current = null
+      // Not the Dawarich state: the saved address stays, and so does its status.
+      return null
+    },
     // Listing expires and prunes journals, so it queues with the rest.
     listWrites: () => onDisk(() => recovery.list()),
     inspectWrite: ({ writeId }) => recovery.inspect(writeId),

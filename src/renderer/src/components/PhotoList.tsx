@@ -147,7 +147,7 @@ export function PhotoList({
         // Clicking anywhere inside focuses the view, so Escape and Cmd/Ctrl+A reach it.
         tabIndex={-1}
         data-testid="photo-list"
-        className="h-full select-none outline-none overflow-auto [scrollbar-gutter:stable]"
+        className="h-full select-none overflow-auto pb-panel-pad outline-none [scrollbar-gutter:stable]"
         onClick={(e) => {
           if (!(e.target as HTMLElement).closest('[data-testid="photo-row"], th'))
             onSelection(EMPTY_SELECTION)
@@ -170,7 +170,7 @@ export function PhotoList({
           <thead className="sticky top-0 z-10 block bg-background">
             <tr
               aria-rowindex={1}
-              className="grid border-b px-3 text-muted-foreground text-xs"
+              className="grid border-b px-panel-pad text-muted-foreground text-xs"
               style={{ gridTemplateColumns: template, height: HEADER_HEIGHT }}
             >
               <th>
@@ -264,8 +264,8 @@ function Row({
       data-photo-id={photo.id}
       onClick={(e) => onSelect(photo.id, e)}
       className={cn(
-        'absolute inset-x-0 grid items-center px-3 text-xs hover:bg-accent',
-        selected && 'bg-accent',
+        'absolute inset-x-0 grid items-center px-panel-pad text-xs hover:bg-accent',
+        selected && 'bg-primary/10',
       )}
       style={{ top, height: ROW_HEIGHT, gridTemplateColumns: template }}
     >

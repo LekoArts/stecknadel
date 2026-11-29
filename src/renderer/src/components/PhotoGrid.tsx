@@ -1,5 +1,4 @@
 import { PhotoContextMenu, type PhotoMenuProps } from '@renderer/components/PhotoContextMenu'
-import { formatCaptureTime } from '@renderer/lib/format'
 import { isMac } from '@renderer/lib/panels'
 import {
   clickModifiers,
@@ -21,8 +20,8 @@ import { useEffect, useRef, useState } from 'react'
 
 /** Tile widths the size slider offers; thumbnails are 256 px, so larger would blur. */
 export const TILE_WIDTHS = { min: 120, max: 280, default: 184 } as const
-// Up to four 16px text lines, their gaps, padding and border.
-const TEXT_HEIGHT = 90
+// A name line and one more (camera or "Unreadable"): 16px lines, their gap, padding and border.
+const TEXT_HEIGHT = 54
 const GAP = 8
 
 const thumbHeight = (tileWidth: number): number => Math.round((tileWidth * 120) / 184)
@@ -30,7 +29,6 @@ const thumbHeight = (tileWidth: number): number => Math.round((tileWidth * 120) 
 interface PhotoGridProps extends PhotoMenuProps {
   photos: PhotoSummary[]
   cameraNames: Map<string, string>
-  utcs: Map<string, PhotoUtc>
   /** Preview statuses; empty without a preview. */
   statuses: Map<string, MatchStatus>
   /** Hide the camera line when the grid is already filtered to one camera. */
@@ -43,7 +41,6 @@ interface PhotoGridProps extends PhotoMenuProps {
 export function PhotoGrid({
   photos,
   cameraNames,
-  utcs,
   statuses,
   showCamera,
   tileWidth,
@@ -109,7 +106,7 @@ export function PhotoGrid({
         data-testid="photo-grid"
         // Tiles outside the view aren't rendered: tests read the count here.
         data-selected-count={selection.ids.size}
-        className="h-full select-none outline-none overflow-y-auto px-3 py-2 [scrollbar-gutter:stable]"
+        className="h-full select-none overflow-y-auto p-panel-pad outline-none [scrollbar-gutter:stable]"
         // Clicking between or beside the tiles, or Escape, clears the selection.
         onClick={(e) => {
           if (!(e.target as HTMLElement).closest('[data-testid="photo-tile"]'))
@@ -140,7 +137,6 @@ export function PhotoGrid({
                   key={photo.id}
                   photo={photo}
                   camera={showCamera ? cameraNames.get(photo.cameraKey) : undefined}
-                  utc={utcs.get(photo.id)}
                   status={statuses.get(photo.id)}
                   selected={selection.ids.has(photo.id)}
                   width={tileWidth}
@@ -159,7 +155,6 @@ export function PhotoGrid({
 function PhotoTile({
   photo,
   camera,
-  utc,
   status,
   selected,
   width,
@@ -168,7 +163,6 @@ function PhotoTile({
 }: {
   photo: PhotoSummary
   camera: string | undefined
-  utc: PhotoUtc | undefined
   status: MatchStatus | undefined
   selected: boolean
   width: number
@@ -186,7 +180,7 @@ function PhotoTile({
       className={cn(
         'flex shrink-0 flex-col overflow-hidden rounded-md border text-left outline-none',
         'hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50',
-        selected && 'border-primary bg-accent',
+        selected && 'border-primary bg-primary/10',
       )}
       style={{ width, height }}
     >
@@ -198,19 +192,13 @@ function PhotoTile({
         >
           {photo.name}
         </span>
-        {camera && <span className="truncate text-muted-foreground">{camera}</span>}
-        <span className="truncate text-muted-foreground tabular-nums">
-          {photo.readError ? (
-            <span className="text-destructive" title={photo.readError}>
-              Unreadable
-            </span>
-          ) : photo.captureTime ? (
-            formatCaptureTime(photo.captureTime, photo.offsetTimeOriginal)
-          ) : (
-            'No capture time'
-          )}
-        </span>
-        <UtcLine time={utc} />
+        {photo.readError ? (
+          <span className="truncate text-destructive" title={photo.readError}>
+            Unreadable
+          </span>
+        ) : (
+          camera && <span className="truncate text-muted-foreground">{camera}</span>
+        )}
       </div>
     </button>
   )

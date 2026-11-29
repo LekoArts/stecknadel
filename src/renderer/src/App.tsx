@@ -8,6 +8,7 @@ import { PhotoList } from '@renderer/components/PhotoList'
 import { PhotosToolbar, type PhotoView } from '@renderer/components/PhotosToolbar'
 import { RecoveryMenu } from '@renderer/components/RecoveryMenu'
 import { SettingsDialog } from '@renderer/components/SettingsDialog'
+import { TrackDialog } from '@renderer/components/TrackDialog'
 import { TrackPanel } from '@renderer/components/TrackPanel'
 import { Button } from '@renderer/components/ui/button'
 import {
@@ -487,7 +488,7 @@ export default function App(): React.JSX.Element {
       <ResizablePanelGroup
         id="outer"
         orientation="horizontal"
-        className="bg-background text-sm"
+        className="bg-panel-gutter p-panel-gutter text-sm"
         defaultLayout={outerLayout.defaultLayout}
         onLayoutChanged={(layout, meta) => {
           outerLayout.onLayoutChanged(layout, meta)
@@ -509,27 +510,18 @@ export default function App(): React.JSX.Element {
             data-panel="cameras"
             // Collapsed, it keeps its state (an open Dawarich fetch) but leaves the tab order.
             inert={!panels.open.cameras}
-            className="flex h-full min-h-0 flex-col bg-sidebar text-sidebar-foreground"
+            className="flex h-full min-h-0 flex-col gap-panel-gutter text-sidebar-foreground"
           >
-            {/* Left padding lines the title up with the row text; the right one lets the icon
-                button's hit area end where the row backgrounds end, so the icon sits over the
-                counters below instead of inboard of them. */}
-            <div className="flex items-center gap-2 pt-4 pr-2 pb-2 pl-4">
-              <h2 className="flex-1 truncate font-medium" title={library?.folderName}>
-                {library?.folderName ?? 'Cameras'}
-              </h2>
+            {/* The panel's own chrome sits on the gutter: the cards below hold only data. */}
+            <div className="flex shrink-0 items-center gap-1">
               {library ? (
-                // The folder name says what's open; the icon is enough to open another.
-                <Button
-                  size="icon-sm"
-                  variant="ghost"
-                  aria-label="Open folder"
-                  title="Open folder"
-                  onClick={() => void openFolder()}
-                  disabled={loading}
-                >
-                  <FolderOpen />
-                </Button>
+                <TrackDialog
+                  state={dawarich}
+                  defaultRange={fetchRange}
+                  openRequest={fetchRequest}
+                  onState={setDawarich}
+                  onTrack={setTrack}
+                />
               ) : (
                 <Button size="sm" onClick={() => void openFolder()} disabled={loading}>
                   <FolderOpen />
@@ -547,72 +539,72 @@ export default function App(): React.JSX.Element {
                 />
               )}
             </div>
-            {library && (
-              <div className="min-h-0 flex-1 overflow-y-auto pb-4">
-                <CameraList
-                  cameras={library.cameras}
-                  timeLabels={timeLabels}
-                  total={library.photos.length}
-                  selectedKey={cameraFilter}
-                  onSelect={setCameraFilter}
-                  onRename={renameCamera}
-                />
-                {selectedCamera && (
-                  <div className="mt-3">
-                    <CameraTimePanel
-                      key={selectedCamera.key}
-                      camera={selectedCamera}
-                      settings={settingsFor(selectedCamera.key)}
-                      origin={originOf(selectedCamera.key)}
-                      tripZones={tripZones}
-                      copySources={library.cameras
-                        .filter((c) => {
-                          const stats = cameraStats.get(c.key)
-                          return (
-                            c.key !== selectedCamera.key &&
-                            originOf(c.key) !== 'default' &&
-                            !(stats && allRecorded(settingsFor(c.key), stats, c.count))
-                          )
-                        })
-                        .map((c) => ({
-                          key: c.key,
-                          name: c.name,
-                          label: timeLabels.get(c.key)?.text ?? '',
-                        }))}
-                      onCopyFrom={(key) =>
-                        setTimeSettings((current) => ({
-                          ...current,
-                          [selectedCamera.key]: copyZones(
-                            settingsFor(selectedCamera.key),
-                            settingsFor(key),
-                          ),
-                        }))
-                      }
-                      stats={cameraStats.get(selectedCamera.key) ?? EMPTY_CAMERA_STATS}
-                      selectedCaptureTime={
-                        selected?.cameraKey === selectedCamera.key ? selected.captureTime : null
-                      }
-                      onChange={(next) =>
-                        setTimeSettings((current) => ({ ...current, [selectedCamera.key]: next }))
-                      }
-                    />
-                  </div>
-                )}
+            <div className="panel-edge shadow-panel flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg bg-sidebar">
+              {library ? (
+                <div className="min-h-0 flex-1 overflow-y-auto p-panel-pad">
+                  <CameraList
+                    cameras={library.cameras}
+                    timeLabels={timeLabels}
+                    total={library.photos.length}
+                    selectedKey={cameraFilter}
+                    onSelect={setCameraFilter}
+                    onRename={renameCamera}
+                  />
+                  {selectedCamera && (
+                    <div className="mt-1">
+                      <CameraTimePanel
+                        key={selectedCamera.key}
+                        camera={selectedCamera}
+                        settings={settingsFor(selectedCamera.key)}
+                        origin={originOf(selectedCamera.key)}
+                        tripZones={tripZones}
+                        copySources={library.cameras
+                          .filter((c) => {
+                            const stats = cameraStats.get(c.key)
+                            return (
+                              c.key !== selectedCamera.key &&
+                              originOf(c.key) !== 'default' &&
+                              !(stats && allRecorded(settingsFor(c.key), stats, c.count))
+                            )
+                          })
+                          .map((c) => ({
+                            key: c.key,
+                            name: c.name,
+                            label: timeLabels.get(c.key)?.text ?? '',
+                          }))}
+                        onCopyFrom={(key) =>
+                          setTimeSettings((current) => ({
+                            ...current,
+                            [selectedCamera.key]: copyZones(
+                              settingsFor(selectedCamera.key),
+                              settingsFor(key),
+                            ),
+                          }))
+                        }
+                        stats={cameraStats.get(selectedCamera.key) ?? EMPTY_CAMERA_STATS}
+                        selectedCaptureTime={
+                          selected?.cameraKey === selectedCamera.key ? selected.captureTime : null
+                        }
+                        onChange={(next) =>
+                          setTimeSettings((current) => ({ ...current, [selectedCamera.key]: next }))
+                        }
+                      />
+                    </div>
+                  )}
+                </div>
+              ) : (
+                <p className="m-auto text-muted-foreground">No photos selected yet</p>
+              )}
+            </div>
+            {track && (
+              <div className="panel-edge shadow-panel shrink-0 overflow-hidden rounded-lg bg-sidebar">
+                <TrackPanel track={track} />
               </div>
             )}
-            <div className="mt-auto">
-              <TrackPanel
-                track={track}
-                dawarich={dawarich}
-                defaultRange={fetchRange}
-                fetchRequest={fetchRequest}
-                onTrack={setTrack}
-                onDawarich={setDawarich}
-              />
-            </div>
           </aside>
         </ResizablePanel>
-        <ResizableHandle />
+        {/* A closed panel leaves no room for a separator: its gutter would double the edge. */}
+        <ResizableHandle style={panels.open.cameras ? undefined : { display: 'none' }} />
 
         <ResizablePanel id="center" data-testid="panel-center" minSize={CENTER_MIN_WIDTH}>
           <ResizablePanelGroup
@@ -625,7 +617,10 @@ export default function App(): React.JSX.Element {
             }}
           >
             <ResizablePanel id="map" data-testid="panel-map" minSize={MAP_MIN_HEIGHT}>
-              <main aria-label="Map" className="relative h-full min-h-0 bg-muted/40">
+              <main
+                aria-label="Map"
+                className="panel-edge shadow-panel relative h-full min-h-0 overflow-hidden rounded-lg bg-muted/40"
+              >
                 <MapPanel
                   mapSource={settings?.mapSource ?? null}
                   mapRevision={mapRevision}
@@ -668,7 +663,7 @@ export default function App(): React.JSX.Element {
                 </div>
               </main>
             </ResizablePanel>
-            <ResizableHandle />
+            <ResizableHandle style={panels.open.photos ? undefined : { display: 'none' }} />
             <ResizablePanel
               id="photos"
               data-testid="panel-photos"
@@ -683,7 +678,7 @@ export default function App(): React.JSX.Element {
                 <section
                   aria-label="Photos"
                   data-panel="photos"
-                  className="flex h-full min-h-0 flex-col"
+                  className="panel-edge shadow-panel flex h-full min-h-0 flex-col overflow-hidden rounded-lg bg-background"
                   aria-busy={loading}
                 >
                   {outside.length > 0 &&
@@ -705,7 +700,6 @@ export default function App(): React.JSX.Element {
                           className="h-7"
                           onClick={() => {
                             const source = track.source as { start: string; end: string }
-                            panels.show('cameras')
                             setFetchRequest({
                               range: rangeCovering(outside, {
                                 start: source.start,
@@ -789,7 +783,6 @@ export default function App(): React.JSX.Element {
                           <PhotoGrid
                             photos={shownPhotos}
                             cameraNames={cameraNames}
-                            utcs={utcs}
                             statuses={statuses}
                             showCamera={cameraFilter === null && library.cameras.length > 1}
                             tileWidth={tileWidth}
@@ -807,7 +800,9 @@ export default function App(): React.JSX.Element {
             </ResizablePanel>
           </ResizablePanelGroup>
         </ResizablePanel>
-        <ResizableHandle />
+        <ResizableHandle
+          style={panels.open.photos && panels.open.metadata ? undefined : { display: 'none' }}
+        />
         <ResizablePanel
           id="metadata"
           data-testid="panel-metadata"
@@ -819,7 +814,11 @@ export default function App(): React.JSX.Element {
           onResize={panels.onResize('metadata')}
         >
           {panels.open.metadata && (
-            <aside aria-label="Metadata" data-panel="metadata" className="h-full min-h-0">
+            <aside
+              aria-label="Metadata"
+              data-panel="metadata"
+              className="panel-edge shadow-panel h-full min-h-0 overflow-hidden rounded-lg bg-background"
+            >
               <MetadataPanel photo={selected} />
             </aside>
           )}

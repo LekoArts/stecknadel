@@ -41,7 +41,7 @@ async function timeLibrary(): Promise<string> {
 test.afterAll(() => exiftool.end())
 
 const utcOf = (page: Page, name: string) =>
-  page.getByTestId('photo-tile').filter({ hasText: name }).getByTestId('photo-utc')
+  page.getByTestId('photo-row').filter({ hasText: name }).getByTestId('photo-utc')
 
 /** One page of Dawarich points covering only 2026-06-01. */
 async function mockDawarich(): Promise<{ url: string; server: Server }> {
@@ -66,6 +66,11 @@ test('per-camera time: zone, time change, drift, recorded offsets and the UTC co
   const { app, page, close } = await launchWithProfile()
   try {
     await openFolder(app, page, folder)
+    // Times are only shown in the list.
+    await page
+      .getByRole('group', { name: 'Photo view' })
+      .getByRole('button', { name: 'List' })
+      .click()
     await expect(page.getByRole('button', { name: 'All cameras' })).toContainText('3')
     await expect(page.getByTestId('camera-time-label').first()).toContainText('unconfirmed')
 

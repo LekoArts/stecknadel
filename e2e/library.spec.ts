@@ -34,6 +34,8 @@ test('opens a folder, lists cameras, shows thumbnails and read-only metadata', a
     await expect(cameras).toHaveCount(11)
     const names = await page.getByTestId('camera-name').allInnerTexts()
     console.log(`cameras: ${names.join(' | ')}`)
+    // The row names the model; the serial lives in the row's context menu.
+    expect(names.some((n) => n.includes('…'))).toBe(false)
     for (const model of ['EOS R', 'X-T4', 'NIKON Z 6', 'GR III', 'ILCE-7M3']) {
       expect(
         names.some((n) => n.includes(model)),
@@ -82,11 +84,32 @@ test('opens a folder, lists cameras, shows thumbnails and read-only metadata', a
     await page.keyboard.press('Escape')
     await expect(tiles.first()).toHaveAttribute('aria-pressed', 'false')
 
-    await sony.hover()
-    await sony.getByRole('button', { name: /^Rename/ }).click()
-    await page.getByRole('textbox', { name: /^Name for/ }).fill('Travel Sony')
-    await page.keyboard.press('Enter')
-    await expect(page.getByTestId('camera-name').filter({ hasText: 'Travel Sony' })).toBeVisible()
+    // The native menu itself can't be clicked from Playwright: main is made to pick Rename…
+    // while the menu it builds is recorded, so the right-click → IPC → action path still runs.
+    await app.evaluate(({ Menu }) => {
+      type Item = { label?: string; click?: () => void }
+      Menu.buildFromTemplate = ((template: Item[]) => ({
+        popup: ({ callback }: { callback: () => void }) => {
+          ;(globalThis as unknown as { __cameraMenuLabels?: string[] }).__cameraMenuLabels =
+            template.map((item) => item.label ?? '')
+          template.find((item) => item.label === 'Rename…')?.click?.()
+          callback()
+        },
+      })) as unknown as typeof Menu.buildFromTemplate
+    })
+    const xt4 = cameras.filter({ hasText: 'X-T4' })
+    await xt4.getByTestId('camera-name').click({ button: 'right' })
+
+    const labels = await app.evaluate(
+      () => (globalThis as unknown as { __cameraMenuLabels?: string[] }).__cameraMenuLabels,
+    )
+    expect(labels?.[0]).toMatch(/^Serial number /)
+    expect(labels).toContain('Copy serial number')
+
+    const field = page.getByRole('textbox', { name: /^Name for X-T4$/ })
+    await field.fill('Travel X-T4')
+    await field.press('Enter')
+    await expect(page.getByTestId('camera-name').filter({ hasText: 'Travel X-T4' })).toBeVisible()
   } finally {
     await close()
     await rm(folder, { recursive: true, force: true })

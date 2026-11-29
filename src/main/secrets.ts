@@ -8,6 +8,17 @@ export interface SafeStorageLike {
   decryptString(encrypted: Buffer): string
 }
 
+/**
+ * Stand-in for Electron's `safeStorage` in the packaged-app tests. macOS keeps one keychain item
+ * per app name, and every rebuilt (ad-hoc signed) test app is a new code identity, so asking the
+ * keychain would pop a login-password dialog on each run. Tests only need a round-trip.
+ */
+export const testSafeStorage: SafeStorageLike = {
+  isEncryptionAvailable: () => true,
+  encryptString: (plain) => Buffer.from(plain, 'utf8'),
+  decryptString: (encrypted) => encrypted.toString('utf8'),
+}
+
 export class SecretsUnavailableError extends Error {
   constructor() {
     super(

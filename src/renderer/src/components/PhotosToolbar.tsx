@@ -44,7 +44,7 @@ export function PhotosToolbar({
     <div
       role="group"
       aria-label="Photo view"
-      className="flex shrink-0 items-center gap-2 overflow-x-auto border-b px-3 py-1.5"
+      className="flex shrink-0 items-center gap-2 overflow-x-auto border-b p-panel-pad"
     >
       <div className="flex shrink-0 rounded-lg bg-muted p-0.5">
         {(
