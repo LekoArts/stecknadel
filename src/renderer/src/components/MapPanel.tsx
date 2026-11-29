@@ -173,12 +173,12 @@ export function MapPanel({
     >
       {empty && (
         <div className="pointer-events-none absolute inset-0 grid place-items-center">
-          <div className="rounded-lg bg-background/90 px-5 py-4 text-center shadow-sm">
+          <div className="rounded-lg bg-background/50 px-5 py-4 text-center shadow-sm backdrop-blur-sm">
             <h1 className="font-semibold text-2xl tracking-tight">Stecknadel</h1>
             <p className="mt-1 text-muted-foreground">
               {library
-                ? 'Open a GPX file or fetch from Dawarich to place the photos'
-                : 'Open a folder of photos and a track to see where each was taken'}
+                ? 'Open a GPX file or fetch from Dawarich'
+                : 'Open a folder of photos to get started'}
             </p>
           </div>
         </div>
@@ -328,7 +328,7 @@ export function MapPanel({
               type="button"
               aria-expanded={listOpen}
               onClick={() => setListOpen((o) => !o)}
-              className="flex shrink-0 items-center gap-1.5 px-3 py-2 text-left font-medium outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+              className="flex shrink-0 items-center gap-2 px-3 py-2 text-left font-medium outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
             >
               {listOpen ? <ChevronDown className="size-4" /> : <ChevronRight className="size-4" />}
               Not placed

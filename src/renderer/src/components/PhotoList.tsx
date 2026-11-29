@@ -187,7 +187,7 @@ export function PhotoList({
                   <button
                     type="button"
                     onClick={() => onSort(nextSort(c.key))}
-                    className="flex h-full w-full items-center gap-1 px-2 text-left font-medium outline-none hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50"
+                    className="flex h-full w-full items-center gap-1.5 px-2 text-left font-medium outline-none hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50"
                   >
                     {c.label}
                     {sort?.key === c.key &&

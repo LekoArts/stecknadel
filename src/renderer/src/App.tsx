@@ -511,7 +511,10 @@ export default function App(): React.JSX.Element {
             inert={!panels.open.cameras}
             className="flex h-full min-h-0 flex-col bg-sidebar text-sidebar-foreground"
           >
-            <div className="flex items-center gap-2 px-4 pt-4 pb-2">
+            {/* Left padding lines the title up with the row text; the right one lets the icon
+                button's hit area end where the row backgrounds end, so the icon sits over the
+                counters below instead of inboard of them. */}
+            <div className="flex items-center gap-2 pt-4 pr-2 pb-2 pl-4">
               <h2 className="flex-1 truncate font-medium" title={library?.folderName}>
                 {library?.folderName ?? 'Cameras'}
               </h2>
