@@ -47,24 +47,20 @@ function readRestore(): PanelId[] {
 
 // A panel dragged shut takes the separator's focus with it when the drag ends; this hands focus
 // to the panel's toggle then, if the panel is still shut and focus went nowhere.
-let pointerDown = false
 let afterDrag: (() => void) | null = null
-addEventListener(
-  'pointerdown',
-  () => {
-    pointerDown = true
-  },
-  true,
-)
+let handOffTimer: ReturnType<typeof setTimeout> | null = null
 addEventListener('pointerup', () => {
-  pointerDown = false
   const run = afterDrag
   afterDrag = null
-  if (run) requestAnimationFrame(run)
+  if (!run) return
+  // Once now, once after the click's default action (which would focus the separator), and
+  // once after the frame that removes it: a hidden window paints no frames at all.
+  run()
+  setTimeout(run, 0)
+  requestAnimationFrame(run)
 })
 for (const type of ['pointercancel', 'blur'] as const) {
   addEventListener(type, () => {
-    pointerDown = false
     afterDrag = null
   })
 }
@@ -115,14 +111,24 @@ export function usePanels(): Panels {
       if (isOpen) afterDrag = null
       else {
         rescueFocus(id, toggleRefs[id].current)
-        if (pointerDown) {
-          afterDrag = () => {
-            const panel = refs[id].current
-            if (panel?.isCollapsed() && document.activeElement === document.body) {
-              toggleRefs[id].current?.focus()
-            }
-          }
+        // The separator that was dragged goes with the panel, and so does its content; focus
+        // left on either (or on the page) is lost, so hand it to the toggle.
+        const handOff = (): void => {
+          const panel = refs[id].current
+          const active = document.activeElement
+          const content = document.querySelector(`[data-panel="${id}"]`)
+          const lost =
+            active === document.body ||
+            active?.getAttribute('role') === 'separator' ||
+            !document.contains(active) ||
+            Boolean(content?.contains(active))
+          if (panel?.isCollapsed() && lost) toggleRefs[id].current?.focus()
         }
+        afterDrag = handOff
+        // The drag can report the collapse before or after its pointerup, and another resize
+        // can clear `afterDrag`; a short timer covers both without waiting on a frame.
+        if (handOffTimer) clearTimeout(handOffTimer)
+        handOffTimer = setTimeout(handOff, 150)
       }
       setOpen((current) => (current[id] === isOpen ? current : { ...current, [id]: isOpen }))
     }
