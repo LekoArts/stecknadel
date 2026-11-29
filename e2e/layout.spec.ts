@@ -119,9 +119,12 @@ test('panels resize, hide, snap shut and come back at their size after a relaunc
     await expect(again.getByRole('complementary', { name: 'Metadata' })).toHaveCount(0)
     // Within a gutter: the metadata panel's own gutter is gone while it is collapsed.
     expect(Math.abs((await width(again, 'Cameras')) - grown)).toBeLessThan(8)
+    // Give the metadata panel room, so a small CI screen cannot squeeze it below its minimum.
+    await again.getByRole('separator').first().focus()
+    await again.keyboard.press('Home')
     await panelCommand(second, 'metadata')
     await expect(again.getByRole('complementary', { name: 'Metadata' })).toBeVisible()
-    expect(await width(again, 'Metadata')).toBeGreaterThanOrEqual(240)
+    await expect.poll(async () => width(again, 'Metadata')).toBeGreaterThanOrEqual(240)
   } finally {
     await second?.close()
     await first.close().catch(() => {})
