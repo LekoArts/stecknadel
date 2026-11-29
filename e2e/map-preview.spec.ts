@@ -132,7 +132,8 @@ async function clickMapAt(
 
 async function loadGpx(app: ElectronApplication, page: Page): Promise<void> {
   await stubOpenDialog(app, gpx)
-  await page.getByRole('button', { name: 'Open GPX file' }).click()
+  await page.getByRole('button', { name: 'Select track' }).click()
+  await page.getByRole('button', { name: 'Open a GPX file' }).click()
   await expect(page.getByTestId('track-summary')).toContainText('663 points')
 }
 

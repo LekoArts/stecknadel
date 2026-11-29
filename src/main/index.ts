@@ -82,7 +82,9 @@ let mainWindow: BrowserWindow | null = null
 // STECKNADEL_E2E_HIDDEN=1 runs a test out of the way of whoever is using the machine: an invisible,
 // click-through window that never takes focus, the Dock or the menu bar, and keeps rendering.
 // Playwright drives and captures it through the page, not the screen. Without it you watch the test.
-const background = process.env.STECKNADEL_E2E === '1' && process.env.STECKNADEL_E2E_HIDDEN === '1'
+// It stands on its own so a test can also hide a launch that keeps the app's normal, untested
+// surface (STECKNADEL_E2E unset).
+const background = process.env.STECKNADEL_E2E_HIDDEN === '1'
 if (background) {
   app.commandLine.appendSwitch('disable-backgrounding-occluded-windows')
   app.commandLine.appendSwitch('disable-renderer-backgrounding')

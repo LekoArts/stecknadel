@@ -5,7 +5,13 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, type Page, test } from '@playwright/test'
 import { ExifTool } from 'exiftool-vendored'
-import { launchWithProfile, openFolder, pickZone, selectCamera } from './helpers/library'
+import {
+  launchWithProfile,
+  openFolder,
+  openTrackDialog,
+  pickZone,
+  selectCamera,
+} from './helpers/library'
 
 // Own instance: the module singleton cannot be reused once another spec in this worker ends it.
 const exiftool = new ExifTool()
@@ -146,8 +152,7 @@ test('photos outside the fetched Dawarich range get a banner that refetches a wi
       'Europe/Zurich',
     )
 
-    await page.getByRole('button', { name: 'Fetch from Dawarich' }).click()
-    const dialog = page.getByRole('dialog')
+    const dialog = await openTrackDialog(page)
     await dialog.getByLabel('Server address').fill(dawarich.url)
     await dialog.getByLabel('API key').fill('e2e-key')
     await dialog.getByLabel('From (UTC)').fill('2026-06-01T00:00')

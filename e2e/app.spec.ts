@@ -6,12 +6,14 @@ import { expect, test } from '@playwright/test'
 import { launchApp, packagedDirExecutable } from './helpers/app'
 
 test('window opens with the security baseline', async () => {
-  // A normal launch: no test-only debug surface.
-  const app = await launchApp({ STECKNADEL_E2E: '' })
+  // A normal launch: no test-only debug surface. Its own profile: the app quits when the
+  // default one is already open, and the person's real trips must not be touched.
+  const userData = await mkdtemp(join(tmpdir(), 'steck-baseline-'))
+  const app = await launchApp({ STECKNADEL_E2E: '', STECKNADEL_USER_DATA: userData })
   try {
     const page = await app.firstWindow()
     await expect(page).toHaveTitle('Stecknadel')
-    await expect(page.getByRole('heading', { name: 'Stecknadel' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Open folder' })).toBeVisible()
 
     const renderer = await page.evaluate(() => ({
       require: typeof (window as unknown as { require?: unknown }).require,
@@ -28,6 +30,7 @@ test('window opens with the security baseline', async () => {
       'cleanupBackups',
       'clearPhotos',
       'clearTrack',
+      'deleteSession',
       'dismissWrite',
       'exportReport',
       'fetchDawarich',
@@ -94,6 +97,7 @@ test('window opens with the security baseline', async () => {
     ).rejects.toThrow(/invalid input/)
   } finally {
     await app.close()
+    await rm(userData, { recursive: true, force: true })
   }
 })
 
@@ -102,12 +106,16 @@ test('a second launch on the same profile exits and leaves the first one running
   const app = await launchApp({ STECKNADEL_USER_DATA: userData })
   try {
     const page = await app.firstWindow()
-    await expect(page.getByRole('heading', { name: 'Stecknadel' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Open folder' })).toBeVisible()
 
-    const second = spawn(process.env.STECKNADEL_APP_PATH || packagedDirExecutable(), [], {
-      env: { ...process.env, STECKNADEL_E2E: '1', STECKNADEL_USER_DATA: userData },
-      stdio: 'ignore',
-    })
+    const second = spawn(
+      process.env.STECKNADEL_APP_PATH || packagedDirExecutable(),
+      [...(process.platform === 'darwin' ? ['--use-mock-keychain'] : [])],
+      {
+        env: { ...process.env, STECKNADEL_E2E: '1', STECKNADEL_USER_DATA: userData },
+        stdio: 'ignore',
+      },
+    )
     const code = await new Promise<number | null>((resolve, reject) => {
       const timer = setTimeout(() => {
         second.kill()
@@ -119,7 +127,7 @@ test('a second launch on the same profile exits and leaves the first one running
       })
     })
     expect(code).toBe(0)
-    await expect(page.getByRole('heading', { name: 'Stecknadel' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Open folder' })).toBeVisible()
     expect(app.windows()).toHaveLength(1)
   } finally {
     await app.close()

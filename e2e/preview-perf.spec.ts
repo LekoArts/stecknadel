@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { expect, type Page, test } from '@playwright/test'
 import { ExifTool } from 'exiftool-vendored'
 import { previewSnapshot } from './helpers/debug'
-import { launchWithProfile, openFolder, pickZone, stubOpenDialog } from './helpers/library'
+import { launchWithProfile, loadGpx, openFolder, pickZone } from './helpers/library'
 
 const COUNT = 5000
 const CAMERAS = 5
@@ -85,8 +85,7 @@ test('preview: 5,000 stubs against a 2,708-point track; full run and one-camera 
     // Every camera in UTC before the track arrives, so the first run is the full one.
     for (let c = 0; c < CAMERAS; c++) await setZone(page, `Perf ${c}`, 'UTC')
 
-    await stubOpenDialog(app, gpx)
-    await page.getByRole('button', { name: 'Open GPX file' }).click()
+    await loadGpx(app, page, gpx)
     await expect(page.getByTestId('track-summary')).toContainText('2,708 points')
 
     await expect

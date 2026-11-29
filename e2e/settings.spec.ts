@@ -4,7 +4,13 @@ import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import { ExifTool } from 'exiftool-vendored'
 import { previewSnapshot } from './helpers/debug'
-import { launchWithProfile, openFolder, openSettings, stubOpenDialog } from './helpers/library'
+import {
+  launchWithProfile,
+  loadGpx,
+  openFolder,
+  openSettings,
+  stubOpenDialog,
+} from './helpers/library'
 
 // Own instance: the module singleton cannot be reused once another spec in this worker ends it.
 const exiftool = new ExifTool()
@@ -114,8 +120,7 @@ test('changing GeoMaxIntSecs changes a photo’s status in the preview', async (
     await openFolder(app, page, dir)
     await expect(page.getByTestId('photo-tile')).toHaveCount(1)
     const id = (await page.getByTestId('photo-tile').getAttribute('data-photo-id')) ?? ''
-    await stubOpenDialog(app, gpx)
-    await page.getByRole('button', { name: 'Open GPX file' }).click()
+    await loadGpx(app, page, gpx)
     await expect(page.getByTestId('track-summary')).toContainText('663 points')
 
     const status = async (): Promise<string | undefined> => {

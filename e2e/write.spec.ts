@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import { ExifTool } from 'exiftool-vendored'
 import { previewSnapshot } from './helpers/debug'
-import { launchWithProfile, openFolder, stubOpenDialog, stubSaveDialog } from './helpers/library'
+import { launchWithProfile, loadGpx, openFolder, stubSaveDialog } from './helpers/library'
 
 // Own instance: the module singleton cannot be reused once another spec in this worker ends it.
 const exiftool = new ExifTool()
@@ -45,8 +45,7 @@ test('write: confirm, report, CSV export, read-back and restore', async () => {
     await openFolder(app, page, dir)
     await expect(page.getByTestId('photo-tile')).toHaveCount(4)
     await expect(page.getByRole('button', { name: 'Recent writes' })).toHaveCount(0)
-    await stubOpenDialog(app, gpx)
-    await page.getByRole('button', { name: 'Open GPX file' }).click()
+    await loadGpx(app, page, gpx)
     await expect(page.getByTestId('track-summary')).toContainText('663 points')
     await expect(page.getByTestId('preview-state')).toBeHidden()
     await expect.poll(async () => (await previewSnapshot(page))?.results.length).toBe(4)
@@ -157,8 +156,7 @@ test('write: the selection decides what Write writes', async () => {
     await page.getByRole('slider', { name: 'Thumbnail size' }).press('Home')
     await page.getByRole('separator').nth(1).focus()
     await page.keyboard.press('Home')
-    await stubOpenDialog(app, gpx)
-    await page.getByRole('button', { name: 'Open GPX file' }).click()
+    await loadGpx(app, page, gpx)
     await expect.poll(async () => (await previewSnapshot(page))?.results.length).toBe(4)
     const button = page.getByTestId('write-button')
     const tile = (name: string) => page.getByTestId('photo-tile').filter({ hasText: name })

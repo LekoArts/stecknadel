@@ -1,8 +1,15 @@
+import { rm } from 'node:fs/promises'
 import { createServer, type Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
-import { launchWithProfile, stubOpenDialog } from './helpers/library'
+import {
+  copyFixtures,
+  launchWithProfile,
+  loadGpx,
+  openFolder,
+  openTrackDialog,
+} from './helpers/library'
 
 const KEY = 'e2e-secret-key-7f3a'
 const gpx = join(__dirname, '../test/fixtures/synthetic-trip.gpx')
@@ -37,25 +44,37 @@ async function mockDawarich(): Promise<{ url: string; auth: string[]; server: Se
 }
 
 test('loads a GPX track and shows its points and time span', async () => {
+  const folder = await copyFixtures()
   const { app, page, close } = await launchWithProfile()
   try {
-    await stubOpenDialog(app, gpx)
-    await page.getByRole('button', { name: 'Open GPX file' }).click()
+    await openFolder(app, page, folder)
+    await loadGpx(app, page, gpx)
     const summary = page.getByTestId('track-summary')
     await expect(summary).toContainText('synthetic-trip.gpx')
     await expect(summary).toContainText('663 points')
-    await expect(summary).toContainText('2026-06-01 06:00 – 2026-06-02 12:00 UTC')
+    // The track card shows the dates in the operating system's short format.
+    const short = (iso: string): string =>
+      new Intl.DateTimeFormat(undefined, {
+        dateStyle: 'short',
+        timeStyle: 'short',
+        timeZone: 'UTC',
+      }).format(new Date(iso))
+    await expect(summary).toContainText(
+      `${short('2026-06-01T06:00:00Z')} – ${short('2026-06-02T12:00:00Z')} UTC`,
+    )
   } finally {
     await close()
+    await rm(folder, { recursive: true, force: true })
   }
 })
 
 test('fetches a track from Dawarich; the API key never reaches the renderer', async () => {
   const dawarich = await mockDawarich()
-  const { page, close } = await launchWithProfile()
+  const folder = await copyFixtures()
+  const { app, page, close } = await launchWithProfile()
   try {
-    await page.getByRole('button', { name: 'Fetch from Dawarich' }).click()
-    const dialog = page.getByRole('dialog')
+    await openFolder(app, page, folder)
+    const dialog = await openTrackDialog(page)
     await dialog.getByLabel('Server address').fill(dawarich.url)
     await dialog.getByLabel('API key').fill('wrong-key')
     await dialog.getByRole('button', { name: 'Test connection' }).click()
@@ -72,8 +91,6 @@ test('fetches a track from Dawarich; the API key never reaches the renderer', as
     const summary = page.getByTestId('track-summary')
     await expect(summary).toContainText('Dawarich')
     await expect(summary).toContainText('5 points · 1 skipped')
-    await expect(page.getByRole('button', { name: 'Fetch from Dawarich' })).toBeFocused()
-
     // Only the bearer header ever carried the key; the renderer only learns that one is saved.
     expect(new Set(dawarich.auth)).toEqual(new Set(['Bearer wrong-key', `Bearer ${KEY}`]))
     const visible = await page.evaluate(async () => {
@@ -89,13 +106,16 @@ test('fetches a track from Dawarich; the API key never reaches the renderer', as
     expect(visible.state).toContain('"hasKey":true')
     expect(visible.dom).not.toContain(KEY)
 
-    // Reopening keeps the address; the key field is empty and says a key is saved.
-    await page.getByRole('button', { name: 'Fetch from Dawarich' }).click()
+    // Reopening through the session's "Change track…" keeps the address; the key field is
+    // empty and says a key is saved.
+    await page.getByTestId('session-picker').click()
+    await page.getByRole('option', { name: 'Change track…' }).click()
     await expect(dialog.getByLabel('Server address')).toHaveValue(`${dawarich.url}/`)
     await expect(dialog.getByLabel('API key')).toHaveValue('')
     await expect(dialog.getByLabel('API key')).toHaveAttribute('placeholder', /Saved/)
   } finally {
     await close()
     dawarich.server.close()
+    await rm(folder, { recursive: true, force: true })
   }
 })

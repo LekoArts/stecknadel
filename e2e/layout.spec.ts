@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { type ElectronApplication, expect, type Page, test } from '@playwright/test'
 import { ExifTool } from 'exiftool-vendored'
 import { launchApp } from './helpers/app'
-import { copyFixtures, launchWithProfile, openFolder, stubOpenDialog } from './helpers/library'
+import { copyFixtures, launchWithProfile, loadGpx, openFolder } from './helpers/library'
 
 const fixtures = join(__dirname, '../test/fixtures')
 /** The View menu's panel commands (Cmd/Ctrl+1/2/3/0): accelerators are native, so click the item. */
@@ -67,7 +67,9 @@ test('panels resize, hide, snap shut and come back at their size after a relaunc
     await expect(cameras).toBeVisible()
     await expect(photos).toBeVisible()
     await expect(metadata).toBeVisible()
-    expect(Math.abs((await width(page, 'Cameras')) - grown)).toBeLessThan(3)
+    // Within a gutter: the panel group shares its width in fractions, so hiding and
+    // restoring neighbours moves a panel by about one 6px gutter.
+    expect(Math.abs((await width(page, 'Cameras')) - grown)).toBeLessThan(8)
     await expect.poll(async () => (await canvas.boundingBox())?.width ?? 0).toBeLessThan(fullWidth)
 
     // Map only, then back: only the panels that were open return.
@@ -92,7 +94,9 @@ test('panels resize, hide, snap shut and come back at their size after a relaunc
     await expect(toggles.getByRole('button', { name: 'Cameras' })).toBeFocused()
     await panelCommand(first.app, 'cameras')
     await expect(cameras).toBeVisible()
-    expect(Math.abs((await width(page, 'Cameras')) - grown)).toBeLessThan(3)
+    // Within a gutter: the panel group shares its width in fractions, so hiding and
+    // restoring neighbours moves a panel by about one 6px gutter.
+    expect(Math.abs((await width(page, 'Cameras')) - grown)).toBeLessThan(8)
 
     // Dragging the photos separator far down snaps the panel shut.
     const photoSeparator = separators.nth(1)
@@ -113,7 +117,8 @@ test('panels resize, hide, snap shut and come back at their size after a relaunc
     const again = await second.firstWindow()
     await expect(again.getByRole('complementary', { name: 'Cameras' })).toBeVisible()
     await expect(again.getByRole('complementary', { name: 'Metadata' })).toHaveCount(0)
-    expect(Math.abs((await width(again, 'Cameras')) - grown)).toBeLessThan(3)
+    // Within a gutter: the metadata panel's own gutter is gone while it is collapsed.
+    expect(Math.abs((await width(again, 'Cameras')) - grown)).toBeLessThan(8)
     await panelCommand(second, 'metadata')
     await expect(again.getByRole('complementary', { name: 'Metadata' })).toBeVisible()
     expect(await width(again, 'Metadata')).toBeGreaterThanOrEqual(240)
@@ -204,8 +209,7 @@ test('selecting an off-screen photo scrolls its list row into view below the hea
   const { app, page, close } = await launchWithProfile()
   try {
     await openFolder(app, page, dir)
-    await stubOpenDialog(app, join(fixtures, 'synthetic-trip.gpx'))
-    await page.getByRole('button', { name: 'Open GPX file' }).click()
+    await loadGpx(app, page, join(fixtures, 'synthetic-trip.gpx'))
     await expect(page.getByTestId('not-placed').getByRole('button').first()).toContainText('30')
     await page
       .getByRole('group', { name: 'Photo view' })
@@ -272,8 +276,7 @@ test('photo list sorts, and the toolbar filters by camera and status', async () 
   const { app, page, close } = await launchWithProfile()
   try {
     await openFolder(app, page, dir)
-    await stubOpenDialog(app, join(fixtures, 'synthetic-trip.gpx'))
-    await page.getByRole('button', { name: 'Open GPX file' }).click()
+    await loadGpx(app, page, join(fixtures, 'synthetic-trip.gpx'))
     await expect(page.getByTestId('photo-status')).toHaveCount(4)
     await expect(page.getByTestId('preview-state')).toBeHidden()
 
@@ -360,9 +363,9 @@ test('photo list sorts, and the toolbar filters by camera and status', async () 
     await expect.poll(async () => (await tile.boundingBox())?.width).toBeCloseTo(280, 0)
     await toolbar.getByRole('slider', { name: 'Thumbnail size' }).press('Home')
     await expect.poll(async () => (await tile.boundingBox())?.width).toBeCloseTo(120, 0)
-    // Both survive a reload.
+    // Both survive a reload, which restores the trip's folder by itself.
     await page.reload()
-    await openFolder(app, page, dir)
+    await expect(page.getByTestId('photo-tile')).toHaveCount(4)
     await expect.poll(async () => (await tile.boundingBox())?.width).toBeCloseTo(120, 0)
     await toolbar.getByRole('button', { name: 'List' }).click()
     await expect(toolbar.getByRole('slider')).toHaveCount(0)

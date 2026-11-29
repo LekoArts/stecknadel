@@ -49,6 +49,19 @@ export async function stubSaveDialog(app: ElectronApplication, path: string): Pr
   }, path)
 }
 
+/** Opens the track dialog from the toolbar and picks the GPX file at `path`. */
+export async function loadGpx(app: ElectronApplication, page: Page, path: string): Promise<void> {
+  await stubOpenDialog(app, path)
+  await page.getByRole('button', { name: 'Select track' }).click()
+  await page.getByRole('button', { name: 'Open a GPX file' }).click()
+}
+
+/** Opens the track dialog (GPX or Dawarich) from the toolbar. */
+export async function openTrackDialog(page: Page): Promise<Locator> {
+  await page.getByRole('button', { name: 'Select track' }).click()
+  return page.getByRole('dialog', { name: 'Select a track' })
+}
+
 /** Makes main's folder dialog return `folder` without showing anything, then clicks "Open folder". */
 export async function openFolder(
   app: ElectronApplication,
