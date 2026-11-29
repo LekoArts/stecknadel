@@ -124,7 +124,7 @@ export function RecoveryMenu({ writes, onChanged }: RecoveryMenuProps): React.JS
               title="Recent writes"
               // The outline variant turns translucent on a dark page; this chip sits on the map,
               // where it must stay opaque in both themes.
-              className="pointer-events-auto size-[38px] rounded-lg bg-background/95 shadow-sm dark:bg-background/95 dark:hover:bg-popover"
+              className="pointer-events-auto size-9.5 rounded-lg bg-background/95 shadow-sm dark:bg-background/95 dark:hover:bg-popover"
             >
               <History />
             </Button>
@@ -139,9 +139,7 @@ export function RecoveryMenu({ writes, onChanged }: RecoveryMenuProps): React.JS
                       {w.targets} {w.targets === 1 ? 'file' : 'files'}
                     </span>
                   </div>
-                  {w.interrupted && (
-                    <p className="text-amber-700 dark:text-amber-400">Stopped before it finished</p>
-                  )}
+                  {w.interrupted && <p className="text-warning">Stopped before it finished</p>}
                   {w.missing > 0 && (
                     <p className="text-muted-foreground">
                       {w.missing} {w.missing === 1 ? 'file was' : 'files were'} moved or deleted

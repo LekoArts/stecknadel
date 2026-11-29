@@ -163,13 +163,13 @@ export function CameraTimePanel({
       {(stats.ambiguous > 0 || stats.conflict > 0 || stats.noTime > 0) && (
         <ul data-testid="time-warnings" className="flex flex-col gap-1 text-xs">
           {stats.conflict > 0 && (
-            <li className="text-amber-700 dark:text-amber-400">
+            <li className="text-warning">
               Saved time zone differs from this setting on {plural(stats.conflict, 'photo')}
               {settings.useRecordedOffsets ? ' (the saved one is used)' : ''}
             </li>
           )}
           {stats.ambiguous > 0 && (
-            <li className="text-amber-700 dark:text-amber-400">
+            <li className="text-warning">
               {plural(stats.ambiguous, 'photo')} in a skipped or repeated DST hour
             </li>
           )}
@@ -205,7 +205,7 @@ function OriginNote({
     return (
       <div
         data-testid="unconfirmed"
-        className="-mt-1 flex items-start gap-2 rounded-md bg-amber-50 px-2 py-1.5 text-amber-900 text-xs dark:bg-amber-950/40 dark:text-amber-200"
+        className="-mt-1 flex items-start gap-2 rounded-md bg-warning-surface px-2 py-1.5 text-warning-foreground text-xs"
       >
         <p className="flex-1">Guessed from this computer. Loading a track detects it.</p>
         <Button size="xs" variant="outline" onClick={onConfirm}>
@@ -244,7 +244,7 @@ function CopyFrom({
             <li key={s.key}>
               <button
                 type="button"
-                className="flex w-full flex-col rounded-sm px-2 py-1.5 text-left outline-none hover:bg-accent focus-visible:bg-accent"
+                className="flex w-full flex-col rounded-sm px-2 py-1.5 text-left outline-hidden hover:bg-accent focus-visible:bg-accent"
                 onClick={() => {
                   onPick(s.key)
                   setOpen(false)
@@ -288,7 +288,7 @@ function SegmentEditor({
             type="button"
             aria-label={`Remove the change ${label.toLowerCase()}`}
             onClick={onRemove}
-            className="grid size-6 place-items-center rounded-md text-muted-foreground outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50"
+            className="grid size-6 place-items-center rounded-md text-muted-foreground hover:bg-accent focus-ring"
           >
             <X className="size-3.5" />
           </button>
@@ -417,7 +417,7 @@ export function DriftEditor({
         aria-expanded={open}
         aria-controls={id}
         onClick={() => setOpen(!open)}
-        className="flex items-center gap-1.5 rounded text-muted-foreground outline-none hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50"
+        className="flex items-center gap-1.5 rounded text-muted-foreground hover:text-foreground focus-ring"
       >
         <ChevronRight
           className={cn(
@@ -459,7 +459,7 @@ export function DriftEditor({
                     if (valid) apply(parsed, isSlow)
                   }}
                   className={cn(
-                    'rounded-sm px-2 py-0.5 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50',
+                    'rounded-sm px-2 py-0.5 focus-ring',
                     pressed ? 'bg-accent font-medium text-foreground' : 'text-muted-foreground',
                   )}
                 >

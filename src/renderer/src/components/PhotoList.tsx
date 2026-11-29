@@ -147,7 +147,7 @@ export function PhotoList({
         // Clicking anywhere inside focuses the view, so Escape and Cmd/Ctrl+A reach it.
         tabIndex={-1}
         data-testid="photo-list"
-        className="h-full select-none overflow-auto pb-panel-pad outline-none [scrollbar-gutter:stable]"
+        className="h-full select-none overflow-auto pb-panel-pad outline-hidden scrollbar-stable"
         onClick={(e) => {
           if (!(e.target as HTMLElement).closest('[data-testid="photo-row"], th'))
             onSelection(EMPTY_SELECTION)
@@ -187,7 +187,7 @@ export function PhotoList({
                   <button
                     type="button"
                     onClick={() => onSort(nextSort(c.key))}
-                    className="flex h-full w-full items-center gap-1.5 px-2 text-left font-medium outline-none hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50"
+                    className="flex h-full w-full items-center gap-1.5 px-2 text-left font-medium hover:text-foreground focus-ring"
                   >
                     {c.label}
                     {sort?.key === c.key &&
@@ -281,7 +281,7 @@ function Row({
             e.stopPropagation()
             onSelect(photo.id, e)
           }}
-          className="block max-w-full truncate rounded-sm text-left font-medium outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+          className="block max-w-full truncate rounded-sm text-left font-medium focus-ring"
         >
           {photo.name}
         </button>
@@ -327,7 +327,7 @@ function Row({
 function RowThumb({ id }: { id: string }): React.JSX.Element {
   const thumb = useThumbnail(id)
   return (
-    <span className="relative grid size-7 place-items-center overflow-hidden rounded-sm bg-muted outline outline-1 -outline-offset-1 outline-black/10 dark:outline-white/10">
+    <span className="relative grid size-7 place-items-center overflow-hidden rounded-sm bg-muted outline outline-1 -outline-offset-1 outline-panel-edge">
       {thumb?.url && (
         <img
           src={thumb.url}
@@ -365,7 +365,7 @@ function ResizeHandle({
       aria-valuemax={MAX_WIDTH}
       tabIndex={0}
       title="Drag to resize, double-click to reset"
-      className="group absolute top-0 -right-1.5 z-10 flex h-full w-3 cursor-col-resize touch-none justify-center outline-none"
+      className="group absolute top-0 -right-1.5 z-10 flex h-full w-3 cursor-col-resize touch-none justify-center outline-hidden"
       onPointerDown={(e) => {
         e.preventDefault()
         e.currentTarget.setPointerCapture(e.pointerId)

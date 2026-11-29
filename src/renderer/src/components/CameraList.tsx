@@ -1,3 +1,4 @@
+import { Input } from '@renderer/components/ui/input'
 import type { CameraTimeLabel } from '@renderer/lib/cameraStats'
 import { cn } from '@renderer/lib/utils'
 import type { CameraSummary } from '@shared/library'
@@ -49,8 +50,8 @@ export function CameraList({
 
 const rowClass = (selected: boolean): string =>
   cn(
-    'flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left outline-none',
-    'focus-visible:ring-[3px] focus-visible:ring-ring/50',
+    'flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left',
+    'focus-ring',
     // A selected row keeps its tint on hover: the pointer must not hide what is selected.
     selected ? 'bg-primary/10 font-medium' : 'hover:bg-accent',
   )
@@ -105,8 +106,7 @@ function CameraRow({
             void commit()
           }}
         >
-          <input
-            // biome-ignore lint/a11y/noAutofocus: focus moves into the field the user just asked to edit
+          <Input
             autoFocus
             aria-label={`Name for ${camera.defaultName}`}
             value={draft}
@@ -121,7 +121,7 @@ function CameraRow({
                 setEditing(false)
               }
             }}
-            className="h-7 w-full rounded-md border bg-background px-2 text-sm outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+            className="h-7 px-2 text-sm"
           />
           {error && <p className="mt-1 text-destructive text-xs">{error}</p>}
         </form>
@@ -162,9 +162,7 @@ function CameraRow({
                 className="truncate font-normal text-muted-foreground text-xs"
               >
                 {time.text}
-                {time.unconfirmed && (
-                  <span className="text-amber-700 dark:text-amber-400"> · unconfirmed</span>
-                )}
+                {time.unconfirmed && <span className="text-warning"> · unconfirmed</span>}
               </span>
             )}
             <span className="mt-1 flex flex-wrap gap-1">
@@ -182,7 +180,7 @@ function CameraRow({
 
 function CountBadge({ count }: { count: number }): React.JSX.Element {
   return (
-    <span className="inline-flex h-4.5 min-w-4.5 shrink-0 items-center justify-center rounded-full bg-muted px-1 font-semibold text-[10px] text-muted-foreground leading-none tabular-nums shadow-xs outline outline-1 -outline-offset-1 outline-border/70">
+    <span className="inline-flex h-4.5 min-w-4.5 shrink-0 items-center justify-center rounded-full bg-muted px-1 font-semibold text-2xs text-muted-foreground leading-none tabular-nums shadow-xs outline outline-1 -outline-offset-1 outline-border/70">
       {count}
     </span>
   )
@@ -190,7 +188,7 @@ function CountBadge({ count }: { count: number }): React.JSX.Element {
 
 function Badge({ children }: { children: React.ReactNode }): React.JSX.Element {
   return (
-    <span className="rounded border px-1 font-normal text-[10px] text-muted-foreground leading-4">
+    <span className="rounded border px-1 font-normal text-2xs text-muted-foreground leading-4">
       {children}
     </span>
   )

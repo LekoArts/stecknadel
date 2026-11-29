@@ -4,12 +4,12 @@ import { Slot } from 'radix-ui'
 import type * as React from 'react'
 
 const buttonVariants = cva(
-  "inline-flex shrink-0 items-center justify-center gap-2.5 rounded-md text-sm font-medium whitespace-nowrap transition-[color,background-color,border-color,box-shadow,scale,filter] duration-150 ease-out active:not-disabled:scale-[0.97] motion-reduce:transition-none motion-reduce:active:scale-100 outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+  "inline-flex shrink-0 items-center justify-center gap-2.5 rounded-md text-sm font-medium whitespace-nowrap transition-[color,background-color,border-color,box-shadow,scale,filter] duration-150 ease-out active:not-disabled:scale-97 motion-reduce:transition-none motion-reduce:active:scale-100 focus-visible:border-ring focus-ring disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
   {
     variants: {
       variant: {
         default:
-          'primary-slab bg-primary text-primary-foreground shadow-[var(--primary-drop)] hover:brightness-[1.04] active:brightness-[0.98]',
+          'primary-slab bg-primary text-primary-foreground shadow-slab hover:brightness-104 active:brightness-98',
         destructive:
           'bg-destructive text-white hover:bg-destructive/90 focus-visible:ring-destructive/20 dark:bg-destructive/60 dark:focus-visible:ring-destructive/40',
         outline:

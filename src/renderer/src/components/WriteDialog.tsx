@@ -167,7 +167,7 @@ export function WriteDialog({
           ref={buttonRef}
           size="sm"
           // Same outer geometry as the panel toggle bar beside it.
-          className="h-[38px] rounded-lg px-3.5 shadow-sm"
+          className="h-9.5 rounded-lg px-3.5 shadow-sm"
           disabled={!snapshot || previewRunning || button.writable.length === 0}
           onClick={() => setOpen(true)}
           data-testid="write-button"

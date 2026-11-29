@@ -662,7 +662,7 @@ export default function App(): React.JSX.Element {
             data-panel="cameras"
             // Collapsed, it keeps its state (an open Dawarich fetch) but leaves the tab order.
             inert={!panels.open.cameras}
-            className="flex h-full min-h-0 flex-col gap-panel-gutter text-sidebar-foreground"
+            className="flex h-full min-h-0 flex-col gap-panel-gutter"
           >
             {/* The panel's own chrome sits on the gutter: the cards below hold only data. */}
             <div className="flex shrink-0 items-center gap-1">
@@ -730,7 +730,7 @@ export default function App(): React.JSX.Element {
                 )}
               </div>
             </div>
-            <div className="panel-edge shadow-panel flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg bg-sidebar">
+            <div className="panel flex min-h-0 flex-1 flex-col overflow-hidden bg-card">
               {library ? (
                 <div className="scroll-fade-y min-h-0 flex-1 overflow-y-auto p-panel-pad">
                   <CameraList
@@ -790,7 +790,7 @@ export default function App(): React.JSX.Element {
               )}
             </div>
             {track && (
-              <div className="panel-edge shadow-panel shrink-0 overflow-hidden rounded-lg bg-sidebar">
+              <div className="panel shrink-0 overflow-hidden bg-card">
                 <TrackPanel track={track} />
               </div>
             )}
@@ -812,7 +812,7 @@ export default function App(): React.JSX.Element {
             <ResizablePanel id="map" data-testid="panel-map" minSize={MAP_MIN_HEIGHT}>
               <main
                 aria-label="Map"
-                className="panel-edge shadow-panel relative h-full min-h-0 overflow-hidden rounded-lg bg-muted/40"
+                className="panel relative h-full min-h-0 overflow-hidden bg-muted/40"
               >
                 <MapPanel
                   mapSource={settings?.mapSource ?? null}
@@ -873,7 +873,7 @@ export default function App(): React.JSX.Element {
                 <section
                   aria-label="Photos"
                   data-panel="photos"
-                  className="panel-edge shadow-panel flex h-full min-h-0 flex-col overflow-hidden rounded-lg bg-background"
+                  className="panel flex h-full min-h-0 flex-col overflow-hidden bg-card"
                   aria-busy={loading}
                 >
                   {outside.length > 0 &&
@@ -882,7 +882,7 @@ export default function App(): React.JSX.Element {
                       <div
                         role="status"
                         data-testid="outside-range"
-                        className="flex shrink-0 items-center gap-2 border-b bg-amber-50 px-4 py-1.5 text-amber-900 dark:bg-amber-950/40 dark:text-amber-200"
+                        className="flex shrink-0 items-center gap-2 border-b bg-warning-surface px-panel-pad py-1.5 text-warning-foreground"
                       >
                         <TriangleAlert className="size-4 shrink-0" />
                         <span className="flex-1">
@@ -911,11 +911,11 @@ export default function App(): React.JSX.Element {
                     // While the folder dialog is open there is no progress yet: keep showing the current library.
                     <LoadingState progress={load.progress} />
                   ) : load.status === 'error' ? (
-                    <p className="px-4 py-3 text-destructive">
+                    <p className="px-panel-pad py-3 text-destructive">
                       Couldn’t open the folder: {load.message}
                     </p>
                   ) : !library ? null : library.photos.length === 0 ? (
-                    <p className="px-4 py-3 text-muted-foreground">
+                    <p className="px-panel-pad py-3 text-muted-foreground">
                       No JPEG, HEIC or RAW photos in {library.folderName}.
                     </p>
                   ) : (
@@ -1012,7 +1012,7 @@ export default function App(): React.JSX.Element {
             <aside
               aria-label="Metadata"
               data-panel="metadata"
-              className="panel-edge shadow-panel h-full min-h-0 overflow-hidden rounded-lg bg-background"
+              className="panel h-full min-h-0 overflow-hidden bg-card"
             >
               <MetadataPanel photo={selected} />
             </aside>

@@ -106,7 +106,7 @@ export function PhotoGrid({
         data-testid="photo-grid"
         // Tiles outside the view aren't rendered: tests read the count here.
         data-selected-count={selection.ids.size}
-        className="scroll-fade-y h-full select-none overflow-y-auto p-panel-pad outline-none [scrollbar-gutter:stable]"
+        className="scroll-fade-y h-full select-none overflow-y-auto p-panel-pad outline-hidden scrollbar-stable"
         // Clicking between or beside the tiles, or Escape, clears the selection.
         onClick={(e) => {
           if (!(e.target as HTMLElement).closest('[data-testid="photo-tile"]'))
@@ -178,11 +178,11 @@ function PhotoTile({
       aria-pressed={selected}
       onClick={(e) => onSelect(photo.id, e)}
       className={cn(
-        'flex shrink-0 flex-col overflow-hidden rounded-inset border text-left outline-none',
+        'flex shrink-0 flex-col overflow-hidden rounded-inset border text-left',
         // A tile is a large surface, so it gives back less than a button does: just enough
         // movement to feel the click, and only transform so it never delays the colour.
-        'transition-transform duration-100 ease-out active:scale-[0.99] motion-reduce:transition-none motion-reduce:active:scale-100',
-        'hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50',
+        'transition-transform duration-100 ease-out active:scale-99 motion-reduce:transition-none motion-reduce:active:scale-100',
+        'hover:bg-accent focus-ring',
         selected && 'border-primary bg-primary/10',
       )}
       style={{ width, height }}
@@ -245,10 +245,10 @@ function Thumbnail({
       {/* A hairline so light photos don't bleed into the tile background. */}
       <div
         aria-hidden
-        className="pointer-events-none absolute inset-0 shadow-[inset_0_-1px_0_rgb(0_0_0/0.08)] dark:shadow-[inset_0_-1px_0_rgb(255_255_255/0.08)]"
+        className="pointer-events-none absolute inset-0 border-panel-edge border-b"
       />
       {photo.gps && !status && (
-        <span className="absolute top-1 right-1 rounded bg-background/85 px-1 font-medium text-[10px]">
+        <span className="absolute top-1 right-1 rounded bg-background/85 px-1 font-medium text-2xs">
           GPS
         </span>
       )}
@@ -282,12 +282,7 @@ export function UtcLine({ time }: { time: PhotoUtc | undefined }): React.JSX.Ele
       title={warning || undefined}
     >
       <span className="truncate">{formatInstant(time.utc)}</span>
-      {warning && (
-        <TriangleAlert
-          aria-label={warning}
-          className="size-3 shrink-0 text-amber-700 dark:text-amber-400"
-        />
-      )}
+      {warning && <TriangleAlert aria-label={warning} className="size-3 shrink-0 text-warning" />}
     </span>
   )
 }

@@ -87,7 +87,7 @@ export function ZonePicker({
           aria-expanded={open}
           aria-label={ariaLabel}
           title={value === FIXED_OFFSET ? undefined : value.replaceAll('_', ' ')}
-          className="h-8 w-full justify-between px-2 font-normal"
+          className="w-full justify-between px-2 font-normal"
         >
           <span className="truncate">{label}</span>
           {value !== FIXED_OFFSET && (

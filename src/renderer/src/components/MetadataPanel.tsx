@@ -1,3 +1,4 @@
+import { Input } from '@renderer/components/ui/input'
 import { ipcErrorMessage } from '@renderer/lib/ipc-error'
 import type { MetadataGroups, PhotoSummary } from '@shared/library'
 import { useEffect, useMemo, useState } from 'react'
@@ -57,13 +58,13 @@ export function MetadataPanel({ photo }: { photo: PhotoSummary | null }): React.
         <h2 className="truncate font-medium" title={photo.name}>
           {photo.name}
         </h2>
-        <input
+        <Input
           type="search"
           aria-label="Filter tags"
           placeholder="Filter tags"
           value={filter}
           onChange={(e) => setFilter(e.target.value)}
-          className="mt-2 h-8 w-full rounded-md border bg-background px-2 text-sm outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+          className="mt-2 h-8 px-2 text-sm"
         />
       </div>
       <div

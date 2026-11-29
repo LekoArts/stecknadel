@@ -182,7 +182,7 @@ export function MapPanel({
             type="button"
             data-testid="map-empty-action"
             onClick={library ? onSelectTrack : onOpenFolder}
-            className="pointer-events-auto cursor-pointer rounded-lg bg-background/70 px-5 py-4 text-center shadow-sm outline-none backdrop-blur-sm transition-[color,background-color,scale] duration-150 ease-out hover:bg-background/90 focus-visible:ring-[3px] focus-visible:ring-ring/50 active:scale-[0.99] motion-reduce:transition-none motion-reduce:active:scale-100"
+            className="pointer-events-auto cursor-pointer rounded-lg bg-background/70 px-5 py-4 text-center shadow-sm backdrop-blur-sm transition-[color,background-color,scale] duration-150 ease-out hover:bg-background/90 focus-ring active:scale-99 motion-reduce:transition-none motion-reduce:active:scale-100"
           >
             <span className="block font-semibold text-2xl tracking-tight">
               {library ? 'Select a track' : 'Open a folder'}
@@ -224,7 +224,7 @@ export function MapPanel({
             <Button
               size="sm"
               variant="ghost"
-              className="h-6 shrink-0 px-1.5"
+              className="h-6 px-1.5"
               disabled={retrying}
               onClick={onRetry}
             >
@@ -338,7 +338,7 @@ export function MapPanel({
               type="button"
               aria-expanded={listOpen}
               onClick={() => setListOpen((o) => !o)}
-              className="flex shrink-0 items-center gap-2 px-3 py-2 text-left font-medium outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+              className="flex shrink-0 items-center gap-2 px-3 py-2 text-left font-medium focus-ring"
             >
               {listOpen ? <ChevronDown className="size-4" /> : <ChevronRight className="size-4" />}
               Not placed
@@ -355,7 +355,7 @@ export function MapPanel({
                       onClick={() => onSelect(r.id)}
                       aria-pressed={r.id === selectedId}
                       className={cn(
-                        'flex w-full flex-col px-3 py-1 text-left text-xs outline-none hover:bg-accent focus-visible:bg-accent',
+                        'flex w-full flex-col px-3 py-1 text-left text-xs outline-hidden hover:bg-accent focus-visible:bg-accent',
                         r.id === selectedId && 'bg-accent',
                       )}
                     >
@@ -516,7 +516,7 @@ function PinHoverCard({
   const thumb = useThumbnail(photo.id)
   return (
     <div className="flex gap-2">
-      <div className="grid size-14 shrink-0 place-items-center overflow-hidden rounded-inset bg-muted outline outline-1 -outline-offset-1 outline-black/10 dark:outline-white/10">
+      <div className="grid size-14 shrink-0 place-items-center overflow-hidden rounded-inset bg-muted outline outline-1 -outline-offset-1 outline-panel-edge">
         {thumb?.url && (
           <img
             src={thumb.url}

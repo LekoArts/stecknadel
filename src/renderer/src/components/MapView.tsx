@@ -14,6 +14,9 @@ maplibregl.setWorkerUrl(workerUrl)
 
 const MAX_TWEENED_PINS = 400
 const TWEEN_MS = 250
+// Painted by MapLibre's style spec, which takes literals rather than classes or CSS variables.
+const TRACK_COLOR = '#7c3aed'
+const PIN_STROKE = { selected: '#111827', rest: '#ffffff' }
 
 export interface MapPin {
   id: string
@@ -119,14 +122,14 @@ function addLayers(map: maplibregl.Map): void {
     source: 'track',
     filter: ['==', ['get', 'kind'], 'track'],
     layout: { 'line-join': 'round', 'line-cap': 'round' },
-    paint: { 'line-color': '#7c3aed', 'line-width': 3, 'line-opacity': 0.75 },
+    paint: { 'line-color': TRACK_COLOR, 'line-width': 3, 'line-opacity': 0.75 },
   })
   map.addLayer({
     id: 'track-stay',
     type: 'line',
     source: 'track',
     filter: ['==', ['get', 'kind'], 'stay'],
-    paint: { 'line-color': '#7c3aed', 'line-width': 3, 'line-dasharray': [1, 1.5] },
+    paint: { 'line-color': TRACK_COLOR, 'line-width': 3, 'line-dasharray': [1, 1.5] },
   })
   map.addLayer({
     id: 'pins',
@@ -135,7 +138,7 @@ function addLayers(map: maplibregl.Map): void {
     paint: {
       'circle-color': ['get', 'color'],
       'circle-radius': ['case', ['get', 'selected'], 9, 6],
-      'circle-stroke-color': ['case', ['get', 'selected'], '#111827', '#ffffff'],
+      'circle-stroke-color': ['case', ['get', 'selected'], PIN_STROKE.selected, PIN_STROKE.rest],
       'circle-stroke-width': ['case', ['get', 'selected'], 3, 1.5],
     },
   })

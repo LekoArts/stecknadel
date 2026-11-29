@@ -26,7 +26,7 @@ interface PhotosToolbarProps {
 }
 
 const segment =
-  'h-7 rounded-md px-2 text-xs font-medium text-muted-foreground outline-none hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50 aria-pressed:bg-background aria-pressed:text-foreground aria-pressed:shadow-xs'
+  'h-7 rounded-md px-2 text-xs font-medium text-muted-foreground hover:text-foreground focus-ring aria-pressed:bg-background aria-pressed:text-foreground aria-pressed:shadow-xs'
 
 export function PhotosToolbar({
   view,
@@ -135,7 +135,7 @@ function CameraPicker({
           role="combobox"
           aria-expanded={open}
           aria-label="Camera"
-          className="h-7 max-w-48 shrink-0 px-2 text-xs"
+          className="h-7 max-w-48 px-2 text-xs"
         >
           <span className="truncate">{current?.name ?? 'All cameras'}</span>
           <ChevronsUpDown className="size-3.5 opacity-50" />

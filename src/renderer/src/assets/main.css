@@ -7,8 +7,8 @@
   --radius: 1.5rem;
   --background: oklch(1 0 0);
   --foreground: oklch(0.145 0 0);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
+  /* The panel cards: one step off the page, so the gutter reads as a seam. `bg-card` */
+  --card: oklch(0.985 0 0);
   --popover: oklch(1 0 0);
   --popover-foreground: oklch(0.145 0 0);
   --primary: oklch(0.55 0.225 262);
@@ -23,17 +23,18 @@
   --border: oklch(0.922 0 0);
   --input: oklch(0.922 0 0);
   --ring: oklch(0.55 0.18 262);
-  --sidebar: oklch(0.985 0 0);
-  --sidebar-foreground: oklch(0.145 0 0);
-  --sidebar-border: oklch(0.922 0 0);
+  /* Warnings share one colour wherever they appear: `text-warning`, `bg-warning-surface`. */
+  --warning: oklch(0.555 0.146 49);
+  --warning-foreground: oklch(0.414 0.112 45.9);
+  --warning-surface: oklch(0.987 0.022 95.3);
   /* The gap around and between the panel cards. `p-panel-gutter`, `w-panel-gutter`, … */
   --panel-gutter: 0.5rem;
   --panel-gutter-color: oklch(95.487% 0.01003 267.406);
   /* Equal padding on every side inside a card. `p-panel-pad`, `px-panel-pad`, … */
   --panel-pad: 0.75rem;
-  /* The faint inner edge that gives a card its shape on the gutter: `panel-edge`. */
+  /* The faint inner edge that gives a card its shape on the gutter, and the short, soft lift
+     that seats it above the gutter. Both are applied by `panel`. */
   --panel-edge: oklch(0 0 0 / 10%);
-  /* A short, soft lift so cards sit above the gutter: `shadow-panel`. */
   --panel-shadow: 0 1px 2px oklch(0 0 0 / 4%), 0 2px 8px -2px oklch(0 0 0 / 6%);
   /* The primary button is a small slab, lit from above: `primary-slab`. The gradient is only a
      few steps wide — a hard top-to-bottom ramp reads as gloss, a narrow one as a solid key. */
@@ -52,7 +53,6 @@
   --background: oklch(0.145 0 0);
   --foreground: oklch(0.985 0 0);
   --card: oklch(0.205 0 0);
-  --card-foreground: oklch(0.985 0 0);
   /* One step above the cards: a menu floats over them, and shadows barely read on a dark page. */
   --popover: oklch(0.245 0 0);
   --popover-foreground: oklch(0.985 0 0);
@@ -68,9 +68,9 @@
   --border: oklch(1 0 0 / 10%);
   --input: oklch(1 0 0 / 15%);
   --ring: oklch(0.6 0.19 262);
-  --sidebar: oklch(0.205 0 0);
-  --sidebar-foreground: oklch(0.985 0 0);
-  --sidebar-border: oklch(1 0 0 / 10%);
+  --warning: oklch(0.828 0.189 84.4);
+  --warning-foreground: oklch(0.924 0.12 95.7);
+  --warning-surface: oklch(0.279 0.077 45.6 / 40%);
   --panel-gutter-color: oklch(30.117% 0.00947 268.373);
   --panel-edge: oklch(1 0 0 / 10%);
   --panel-shadow: 0 1px 2px oklch(0 0 0 / 45%), 0 2px 10px -2px oklch(0 0 0 / 35%);
@@ -88,7 +88,6 @@
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) + 4px);
   /* A surface inset by a card's padding: its corner follows the card's curve instead of
      cutting across it, so the gap stays even all the way round. */
   --radius-inset: calc(var(--radius) - var(--panel-pad));
@@ -98,7 +97,6 @@
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
-  --color-card-foreground: var(--card-foreground);
   --color-popover: var(--popover);
   --color-popover-foreground: var(--popover-foreground);
   --color-primary: var(--primary);
@@ -113,20 +111,28 @@
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
-  --color-sidebar: var(--sidebar);
-  --color-sidebar-foreground: var(--sidebar-foreground);
-  --color-sidebar-border: var(--sidebar-border);
+  --color-warning: var(--warning);
+  --color-warning-foreground: var(--warning-foreground);
+  --color-warning-surface: var(--warning-surface);
   --spacing-panel-gutter: var(--panel-gutter);
   --spacing-panel-pad: var(--panel-pad);
   --color-panel-gutter: var(--panel-gutter-color);
+  /* The faint edge, for image outlines and other surfaces that cannot use `panel`. */
   --color-panel-edge: var(--panel-edge);
-  --shadow-panel: var(--panel-shadow);
+  /* The raised key's lift, so a button asks for `shadow-slab`, not a var. */
+  --shadow-slab: var(--primary-drop);
+  /* Text below `text-xs`, for badge counts and image overlays. */
+  --text-2xs: 0.625rem;
 }
 
-/* The card edge: a 1px line drawn as an overlay, because `outline` follows the border
-   radius but not the squircle corners the cards actually have. */
-@utility panel-edge {
+/* A panel card. Its edge is a 1px overlay rather than a border, because `outline` and
+   `border` follow the clip's radius but not the squircle corners the cards actually have.
+   A card only adds its own background tint and layout. The shadow is set directly, not
+   through `--tw-shadow`, so keep `panel` on static containers rather than focusable ones. */
+@utility panel {
   position: relative;
+  border-radius: var(--radius);
+  box-shadow: var(--panel-shadow);
 
   &::after {
     content: "";
@@ -235,6 +241,17 @@
   [data-slot="popover-content"] {
     animation: none;
   }
+}
+
+/* One focus treatment everywhere: a 3px ring in the focus colour. Keyboard users see it on
+   every card control, input and row, without each component spelling out the ring. */
+@utility focus-ring {
+  @apply outline-hidden focus-visible:ring-3 focus-visible:ring-ring/50;
+}
+
+/* A list that keeps its width when its scrollbar appears or goes. */
+@utility scrollbar-stable {
+  scrollbar-gutter: stable;
 }
 
 /* A row that scrolls sideways: the edge fade says there is more, and a bar under it would
