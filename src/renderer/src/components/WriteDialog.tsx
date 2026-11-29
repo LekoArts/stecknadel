@@ -271,7 +271,7 @@ export function WriteDialog({
               <DialogDescription>Don't move or edit the photos until it's done.</DialogDescription>
             </DialogHeader>
             <div className="flex items-center gap-2 text-sm" role="status">
-              <LoaderCircle className="size-4 animate-spin" />
+              <LoaderCircle className="size-4 animate-spin motion-reduce:animate-none" />
               {stage.progress
                 ? `${PHASE_LABEL[stage.progress.phase]}: ${stage.progress.done} of ${stage.progress.total}`
                 : 'Checking the preview'}

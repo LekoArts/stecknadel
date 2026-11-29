@@ -253,7 +253,7 @@ export function RecoveryMenu({ writes, onChanged }: RecoveryMenuProps): React.JS
                     disabled={busy || (needsConfirm && !confirmed)}
                     onClick={() => void run()}
                   >
-                    {busy && <LoaderCircle className="animate-spin" />}
+                    {busy && <LoaderCircle className="animate-spin motion-reduce:animate-none" />}
                     {ACTION[pending.action].button}
                   </Button>
                 </>

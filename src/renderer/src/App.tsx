@@ -732,7 +732,7 @@ export default function App(): React.JSX.Element {
             </div>
             <div className="panel-edge shadow-panel flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg bg-sidebar">
               {library ? (
-                <div className="min-h-0 flex-1 overflow-y-auto p-panel-pad">
+                <div className="scroll-fade-y min-h-0 flex-1 overflow-y-auto p-panel-pad">
                   <CameraList
                     cameras={library.cameras}
                     timeLabels={timeLabels}

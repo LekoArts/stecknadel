@@ -106,7 +106,7 @@ export function PhotoGrid({
         data-testid="photo-grid"
         // Tiles outside the view aren't rendered: tests read the count here.
         data-selected-count={selection.ids.size}
-        className="h-full select-none overflow-y-auto p-panel-pad outline-none [scrollbar-gutter:stable]"
+        className="scroll-fade-y h-full select-none overflow-y-auto p-panel-pad outline-none [scrollbar-gutter:stable]"
         // Clicking between or beside the tiles, or Escape, clears the selection.
         onClick={(e) => {
           if (!(e.target as HTMLElement).closest('[data-testid="photo-tile"]'))
@@ -178,7 +178,10 @@ function PhotoTile({
       aria-pressed={selected}
       onClick={(e) => onSelect(photo.id, e)}
       className={cn(
-        'flex shrink-0 flex-col overflow-hidden rounded-md border text-left outline-none',
+        'flex shrink-0 flex-col overflow-hidden rounded-inset border text-left outline-none',
+        // A tile is a large surface, so it gives back less than a button does: just enough
+        // movement to feel the click, and only transform so it never delays the colour.
+        'transition-transform duration-100 ease-out active:scale-[0.99] motion-reduce:transition-none motion-reduce:active:scale-100',
         'hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50',
         selected && 'border-primary bg-primary/10',
       )}

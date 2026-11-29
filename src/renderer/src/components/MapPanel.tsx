@@ -182,7 +182,7 @@ export function MapPanel({
             type="button"
             data-testid="map-empty-action"
             onClick={library ? onSelectTrack : onOpenFolder}
-            className="pointer-events-auto cursor-pointer rounded-lg bg-background/70 px-5 py-4 text-center shadow-sm outline-none backdrop-blur-sm transition-colors hover:bg-background/90 focus-visible:ring-[3px] focus-visible:ring-ring/50"
+            className="pointer-events-auto cursor-pointer rounded-lg bg-background/70 px-5 py-4 text-center shadow-sm outline-none backdrop-blur-sm transition-[color,background-color,scale] duration-150 ease-out hover:bg-background/90 focus-visible:ring-[3px] focus-visible:ring-ring/50 active:scale-[0.99] motion-reduce:transition-none motion-reduce:active:scale-100"
           >
             <span className="block font-semibold text-2xl tracking-tight">
               {library ? 'Select a track' : 'Open a folder'}
@@ -470,7 +470,7 @@ function FinderResult({
         <div
           key={`${c.trackUtc}`}
           data-testid="finder-candidate"
-          className="flex items-center gap-2 rounded-md border px-2 py-1.5"
+          className="flex items-center gap-2 rounded-inset border px-2 py-1.5"
         >
           <div className="min-w-0 flex-1">
             <p className="font-medium tabular-nums">{candidateText(c, source)}</p>
@@ -516,7 +516,7 @@ function PinHoverCard({
   const thumb = useThumbnail(photo.id)
   return (
     <div className="flex gap-2">
-      <div className="grid size-14 shrink-0 place-items-center overflow-hidden rounded bg-muted">
+      <div className="grid size-14 shrink-0 place-items-center overflow-hidden rounded-inset bg-muted outline outline-1 -outline-offset-1 outline-black/10 dark:outline-white/10">
         {thumb?.url && (
           <img
             src={thumb.url}

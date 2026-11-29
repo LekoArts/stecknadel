@@ -89,6 +89,9 @@
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) + 4px);
+  /* A surface inset by a card's padding: its corner follows the card's curve instead of
+     cutting across it, so the gap stays even all the way round. */
+  --radius-inset: calc(var(--radius) - var(--panel-pad));
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
@@ -221,6 +224,16 @@
   }
 }
 
+/* A row that scrolls sideways: the edge fade says there is more, and a bar under it would
+   be too much. */
+@utility scrollbar-none {
+  scrollbar-width: none;
+
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
 /* Fade only the edge of a scroll area that still has content behind it. */
 @property --fade-start {
   syntax: "<length>";
@@ -248,9 +261,10 @@
     --fade-end: 0px;
   }
 }
-.scroll-fade-y {
+.scroll-fade-y,
+.scroll-fade-x {
   mask-image: linear-gradient(
-    to bottom,
+    var(--fade-direction),
     transparent,
     black var(--fade-start),
     black calc(100% - var(--fade-end)),
@@ -262,5 +276,14 @@
   animation-range:
     0 3rem,
     calc(100% - 3rem) 100%;
+}
+
+.scroll-fade-y {
+  --fade-direction: to bottom;
   animation-timeline: scroll(self y);
+}
+
+.scroll-fade-x {
+  --fade-direction: to right;
+  animation-timeline: scroll(self x);
 }

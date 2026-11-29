@@ -44,7 +44,11 @@ export function MetadataPanel({ photo }: { photo: PhotoSummary | null }): React.
   }, [state, filter])
 
   if (!photo) {
-    return <p className="p-panel-pad text-muted-foreground">Select a photo to see its metadata.</p>
+    return (
+      <div className="grid h-full place-items-center p-panel-pad text-center text-muted-foreground">
+        <p>Select a photo to see its metadata.</p>
+      </div>
+    )
   }
 
   return (
