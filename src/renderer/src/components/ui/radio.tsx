@@ -27,7 +27,7 @@ export function Radio({
       <input
         type="radio"
         name={name}
-        className="grid size-4 shrink-0 cursor-pointer appearance-none place-content-center rounded-full border border-input shadow-xs outline-none transition-[border-width,border-color] checked:border-[5px] checked:border-primary focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-not-allowed dark:bg-input/30"
+        className="grid size-4 shrink-0 cursor-pointer appearance-none place-content-center rounded-full border border-input shadow-xs outline-none checked:border-[5px] checked:border-primary focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-not-allowed dark:bg-input/30"
         checked={checked}
         onChange={onChange}
         disabled={disabled}

@@ -243,7 +243,7 @@ export function WriteDialog({
                 </li>
               ))}
             </ul>
-            <ul className="grid gap-0.5 text-muted-foreground text-sm">
+            <ul className="grid list-disc gap-0.5 pl-4 text-muted-foreground text-sm">
               {optionsSummary(writing).map((line) => (
                 <li key={line}>{line}</li>
               ))}

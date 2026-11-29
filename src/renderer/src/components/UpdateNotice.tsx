@@ -25,7 +25,7 @@ export function UpdateNotice(): React.JSX.Element | null {
     <div
       role="status"
       data-testid="update-notice"
-      className="fixed right-4 bottom-4 z-50 flex items-center gap-3 rounded-lg border bg-popover py-2 pr-2 pl-4 text-popover-foreground text-sm shadow-lg"
+      className="fixed right-4 bottom-4 z-50 flex items-center gap-3 rounded-lg border bg-popover py-2 pr-2 pl-4 text-popover-foreground text-sm shadow-lg transition-[opacity,translate] duration-200 ease-out starting:translate-y-1 starting:opacity-0 motion-reduce:transition-none"
     >
       <span>
         {update.kind === 'ready'

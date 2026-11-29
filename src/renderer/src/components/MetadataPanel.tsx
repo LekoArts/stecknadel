@@ -87,7 +87,7 @@ export function MetadataPanel({ photo }: { photo: PhotoSummary | null }): React.
                 // A row of its own (not `contents`) so the alternating stripe can paint across it.
                 <div
                   key={tag}
-                  className="-mx-panel-pad grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-x-2 px-panel-pad py-0.5 even:bg-muted/50 dark:even:bg-muted/40"
+                  className="-mx-panel-pad grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-x-2 px-panel-pad py-0.5 even:bg-muted/50 dark:even:bg-muted/30"
                 >
                   <dt className="truncate text-muted-foreground" title={tag}>
                     {tag}
