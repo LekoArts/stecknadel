@@ -156,6 +156,11 @@ export class Library {
     this.cameras.clear()
   }
 
+  /** The folder currently loaded; main-only. */
+  get folder(): string | null {
+    return this.root
+  }
+
   /** Changes whenever a new folder finishes loading. */
   get loadId(): number {
     return this.loaded

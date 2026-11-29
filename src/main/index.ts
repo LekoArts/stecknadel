@@ -27,10 +27,11 @@ import { exiftool } from './exiftool'
 import { createHandlers } from './handlers'
 import { registerIpc } from './ipc'
 import { Library } from './library/library'
-import { installMenu, panelShortcut } from './menu'
+import { installMenu, panelShortcut, setFileMenuState } from './menu'
 import { PMTILES_SCHEME, servePmtiles } from './pmtilesProtocol'
 import { PreviewEngine } from './preview'
 import { Secrets, testSafeStorage } from './secrets'
+import { Sessions } from './sessions'
 import { SettingsStore } from './settings'
 import { runSmoke } from './smoke'
 import { type ImageOps, THUMB_SCHEME, ThumbnailCache } from './thumbs'
@@ -232,6 +233,11 @@ app.whenReady().then(async () => {
   const library = new Library(exiftool, () => cameraNames.all())
   const settings = new SettingsStore(join(userData, 'settings.json'))
   await settings.load()
+  const sessions = new Sessions(
+    join(userData, 'sessions'),
+    join(userData, 'session-data'),
+    join(userData, 'session-current.json'),
+  )
   // Tests never touch the login keychain, which would prompt on every rebuilt test app.
   const secrets = new Secrets(
     join(userData, 'secrets.bin'),
@@ -316,6 +322,8 @@ app.whenReady().then(async () => {
           filters: [{ name: 'CSV', extensions: ['csv'] }],
         }),
       journalDir: join(userData, 'journal'),
+      sessions,
+      setMenuState: setFileMenuState,
       showCameraMenu: (camera) =>
         mainWindow && !mainWindow.isDestroyed()
           ? showCameraMenu(mainWindow, camera)
@@ -327,7 +335,11 @@ app.whenReady().then(async () => {
     isAppUrl,
   )
 
-  installMenu(sendPanel, () => send('openSettings', null))
+  installMenu(
+    sendPanel,
+    () => send('openSettings', null),
+    (command) => send('menu', command),
+  )
   createWindow()
 
   app.on('activate', () => {

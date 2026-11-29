@@ -94,7 +94,7 @@ Click a camera in the left sidebar. Its time settings appear under **Camera time
 - **Zone changes.** If you changed the clock during the trip, click **Add zone change**. Enter the camera time of the first photo taken in the new zone, then pick the new zone.
 - **Fast or slow.** Camera clocks drift. Enter how many seconds the clock was ahead or behind, and choose **Fast** or **Slow**.
 - **Use the time zone saved in each photo.** Some cameras store the offset in every photo. Stecknadel then uses it. If it disagrees with the zone you picked, the photo shows a warning.
-- **Copy from camera.** If two cameras were set the same way, copy one camera's zones and zone changes to the other. Each camera keeps its own clock drift.
+- **Copy zone from…** If two cameras were set the same way, copy one camera's zones and zone changes to the other. Each camera keeps its own clock drift.
 
 Camera time settings last until you close the app. Camera names are kept: right-click a camera to rename it, or to copy its serial number.
 

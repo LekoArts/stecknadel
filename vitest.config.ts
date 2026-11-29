@@ -12,6 +12,7 @@ export default defineConfig({
   },
   test: {
     include: ['src/**/*.test.{ts,tsx}', 'scripts/**/*.test.ts', 'test/**/*.test.ts'],
+    setupFiles: ['src/test-setup.ts'],
     testTimeout: 60_000,
   },
 })

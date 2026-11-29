@@ -174,11 +174,93 @@ const samples: { [K in IpcName]: { valid: unknown[]; invalid: unknown[] } } = {
       { generation: 3, writing: DEFAULT_WRITING, ids: [PHOTO], paths: ['/etc/passwd'] },
     ],
   },
+  setMenu: {
+    valid: [{ canNewSession: true, canOpenFolder: true, canChangeTrack: false, canWrite: false }],
+    invalid: [
+      undefined,
+      {},
+      { canNewSession: true, canOpenFolder: true, canChangeTrack: false },
+      { canNewSession: true, canOpenFolder: true, canChangeTrack: false, canWrite: 'yes' },
+      { canNewSession: true, canOpenFolder: true, canChangeTrack: false, canWrite: false, x: 1 },
+    ],
+  },
   exportReport: { valid: [undefined], invalid: [{}, '/tmp/report.csv'] },
   listWrites: { valid: [undefined], invalid: [{}, null] },
   reloadFolder: { valid: [undefined], invalid: [{}, { folder: '/etc' }] },
   clearPhotos: { valid: [undefined], invalid: [{}, null] },
   clearTrack: { valid: [undefined], invalid: [{}, { id: PHOTO }] },
+  getSessions: { valid: [undefined], invalid: [null, {}, 'x'] },
+  openSession: {
+    valid: [{ id: WRITE_ID }],
+    invalid: [
+      undefined,
+      {},
+      { id: 'nope' },
+      { id: `${WRITE_ID}.json` },
+      { id: WRITE_ID, path: '/tmp' },
+    ],
+  },
+  newSession: { valid: [undefined], invalid: [null, {}, { id: WRITE_ID }] },
+  deleteSession: { valid: [{ id: WRITE_ID }], invalid: [undefined, null, {}, { id: 'nope' }] },
+  nameSession: {
+    valid: [
+      { id: WRITE_ID, name: 'Japan 2026' },
+      { id: WRITE_ID, name: '  padded  ' },
+    ],
+    invalid: [
+      undefined,
+      { id: WRITE_ID },
+      { id: WRITE_ID, name: '' },
+      { id: WRITE_ID, name: '   ' },
+      { id: WRITE_ID, name: 'x'.repeat(101) },
+      { id: 'nope', name: 'Trip' },
+      { id: WRITE_ID, name: 'Trip', path: '/tmp/sessions' },
+    ],
+  },
+  saveSessionInputs: {
+    valid: [
+      {
+        id: WRITE_ID,
+        inputs: {
+          timeSettings: {},
+          manual: {},
+          cameraFilter: null,
+          statusFilter: null,
+        },
+      },
+      {
+        id: WRITE_ID,
+        inputs: {
+          timeSettings: {},
+          manual: { [PHOTO]: { lat: 1.5, lon: -2.5, ele: null } },
+          cameraFilter: 'unknown',
+          statusFilter: 'placed',
+        },
+      },
+    ],
+    invalid: [
+      undefined,
+      { id: WRITE_ID },
+      { id: WRITE_ID, inputs: {} },
+      {
+        id: 'nope',
+        inputs: { timeSettings: {}, manual: {}, cameraFilter: null, statusFilter: null },
+      },
+      {
+        id: WRITE_ID,
+        inputs: { timeSettings: {}, manual: {}, cameraFilter: null, statusFilter: 'maybe' },
+      },
+      {
+        id: WRITE_ID,
+        inputs: {
+          timeSettings: {},
+          manual: { '/etc/passwd': { lat: 0, lon: 0, ele: null } },
+          cameraFilter: null,
+          statusFilter: null,
+        },
+      },
+    ],
+  },
   inspectWrite: { valid: [{ writeId: WRITE_ID }], invalid: badWriteRefs },
   restoreValues: {
     valid: [{ writeId: WRITE_ID, confirmInterrupted: false }],

@@ -1,32 +1,86 @@
-import { describe, expect, it } from 'vitest'
-import { panelShortcut } from './menu'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const key = (k: string, mods: Partial<Electron.Input> = {}): Electron.Input =>
-  ({
-    type: 'keyDown',
-    key: k,
-    meta: false,
-    control: false,
-    alt: false,
-    shift: false,
-    ...mods,
-  }) as Electron.Input
-const mod = process.platform === 'darwin' ? { meta: true } : { control: true }
+interface Item {
+  label?: string
+  accelerator?: string
+  enabled?: boolean
+  role?: string
+  type?: string
+  click?: () => void
+  submenu?: Item[]
+}
 
-describe('panelShortcut', () => {
-  it('maps Cmd/Ctrl+1/2/3/0 to the panel commands', () => {
-    expect(panelShortcut(key('1', mod))).toBe('cameras')
-    expect(panelShortcut(key('2', mod))).toBe('photos')
-    expect(panelShortcut(key('3', mod))).toBe('metadata')
-    expect(panelShortcut(key('0', mod))).toBe('map-only')
+const shown: Item[][] = []
+
+vi.mock('electron', () => ({
+  Menu: {
+    buildFromTemplate: (template: Item[]) => template,
+    setApplicationMenu: (template: Item[]) => shown.push(template),
+  },
+}))
+
+const { installMenu, setFileMenuState } = await import('./menu')
+
+const menu = (): Item => (shown.at(-1) ?? []).find((item) => item.label === 'File') as Item
+const item = (label: string): Item =>
+  (menu().submenu ?? []).find((entry) => entry.label === label) as Item
+
+const closed = { canNewSession: false, canOpenFolder: true, canChangeTrack: false, canWrite: false }
+const open = { canNewSession: true, canOpenFolder: true, canChangeTrack: true, canWrite: true }
+
+beforeEach(() => {
+  shown.length = 0
+})
+
+describe.skipIf(process.platform !== 'darwin')('File menu', () => {
+  it('offers the trip actions above Close', () => {
+    installMenu(
+      () => {},
+      () => {},
+      () => {},
+      open,
+    )
+    const items = menu().submenu ?? []
+    expect(items.map((entry) => entry.label ?? entry.role ?? entry.type)).toEqual([
+      'New Session',
+      'Open Folder…',
+      'Change Track…',
+      'separator',
+      'Write…',
+      'separator',
+      'close',
+    ])
+    expect(item('New Session').accelerator).toBe('Cmd+N')
+    expect(item('Open Folder…').accelerator).toBe('Cmd+O')
+    expect(item('Change Track…').accelerator).toBe('Cmd+Shift+T')
+    expect(item('Write…').accelerator).toBe('Cmd+Shift+W')
   })
 
-  it('leaves other keys and modifier combinations alone', () => {
-    expect(panelShortcut(key('1'))).toBeNull()
-    expect(panelShortcut(key('4', mod))).toBeNull()
-    expect(panelShortcut(key('0', { ...mod, shift: true }))).toBeNull()
-    expect(panelShortcut(key('1', { ...mod, alt: true }))).toBeNull()
-    expect(panelShortcut({ ...key('1', mod), type: 'keyUp' })).toBeNull()
-    expect(panelShortcut(key('1', { ...mod, isComposing: true }))).toBeNull()
+  it('disables what cannot work yet', () => {
+    installMenu(
+      () => {},
+      () => {},
+      () => {},
+      closed,
+    )
+    expect(item('New Session').enabled).toBe(false)
+    expect(item('Open Folder…').enabled).toBe(true)
+    expect(item('Change Track…').enabled).toBe(false)
+    expect(item('Write…').enabled).toBe(false)
+  })
+
+  it('follows the window as it changes, without new callbacks', () => {
+    const commands: string[] = []
+    installMenu(
+      () => {},
+      () => {},
+      (command) => commands.push(command),
+      closed,
+    )
+    setFileMenuState(open)
+    expect(item('Write…').enabled).toBe(true)
+    item('Write…').click?.()
+    item('Open Folder…').click?.()
+    expect(commands).toEqual(['write', 'open-folder'])
   })
 })

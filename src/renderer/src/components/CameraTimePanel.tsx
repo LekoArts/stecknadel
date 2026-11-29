@@ -76,7 +76,11 @@ export function CameraTimePanel({
       className="flex flex-col gap-3 border-t px-2 py-3"
     >
       <div className="flex items-center gap-2">
-        <h2 className="flex-1 truncate font-medium">Camera time</h2>
+        {/* Trimmed to its cap height: the heading's leading would otherwise add to the
+            gap under the rule, making it look wider than the gap above it. */}
+        <h2 className="flex-1 truncate font-medium [text-box-edge:cap_alphabetic] [text-box-trim:trim-start]">
+          Camera time
+        </h2>
         {!recordedOnly && copySources.length > 0 && (
           <CopyFrom sources={copySources} onPick={onCopyFrom} />
         )}
@@ -224,9 +228,14 @@ function CopyFrom({
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
-        <Button size="xs" variant="ghost">
+        <Button
+          size="xs"
+          variant="ghost"
+          aria-label="Copy the time zone from another camera"
+          title="Copy the time zones and changes from another camera. This camera keeps its own clock drift."
+        >
           <Copy />
-          Copy from camera
+          Copy zone from…
         </Button>
       </PopoverTrigger>
       <PopoverContent align="end" className="w-64 p-1" aria-label="Copy time zones from">

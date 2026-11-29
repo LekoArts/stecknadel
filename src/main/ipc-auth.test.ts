@@ -12,6 +12,7 @@ import { registerIpc } from './ipc'
 import { Library } from './library/library'
 import { PreviewEngine } from './preview'
 import { Secrets } from './secrets'
+import { Sessions } from './sessions'
 import { SettingsStore } from './settings'
 import type { ThumbnailCache } from './thumbs'
 
@@ -73,6 +74,12 @@ beforeAll(async () => {
       chooseReportFile: async () => join(dir, 'report.csv'),
       showCameraMenu: async () => null,
       journalDir: join(dir, 'userData/journal'),
+      setMenuState: () => {},
+      sessions: new Sessions(
+        join(dir, 'userData/sessions'),
+        join(dir, 'userData/session-data'),
+        join(dir, 'userData/current.json'),
+      ),
       send: () => {},
     }),
     () => window,
@@ -197,6 +204,81 @@ describe('IPC authorization', () => {
     await expect(invoke('getThumbnail', { id })).rejects.toThrow(/Unknown photo/)
     // Nothing is open any more: a reload has nothing to read.
     await expect(invoke('reloadFolder')).resolves.toBeNull()
+  })
+
+  it('keeps a trip as a session: folder, track, inputs and writes come back', async () => {
+    chooseFolder.mockResolvedValueOnce(dir)
+    const snapshot = (await invoke('openFolder')) as { photos: { id: string }[] }
+    const photoId = snapshot.photos[0]?.id
+    chooseGpxFile.mockResolvedValueOnce(join(__dirname, '../../test/fixtures/synthetic-trip.gpx'))
+    await invoke('loadGpx')
+
+    const before = (await invoke('getSessions')) as {
+      current: { id: string; name: string | null; track: { count: number } | null }
+      sessions: { id: string }[]
+    }
+    expect(before.current?.name).toBeNull()
+    expect(before.current?.track?.count).toBe(663)
+
+    const named = (await invoke('nameSession', {
+      id: before.current?.id,
+      name: 'Synthetic trip',
+    })) as { name: string }
+    expect(named.name).toBe('Synthetic trip')
+
+    await invoke('saveSessionInputs', {
+      id: before.current?.id,
+      inputs: {
+        timeSettings: {},
+        manual: { [photoId]: { lat: 49.28, lon: -123.12, ele: null } },
+        cameraFilter: null,
+        statusFilter: null,
+      },
+    })
+
+    const fresh = (await invoke('newSession')) as {
+      summary: { name: string | null }
+      library: unknown
+      track: unknown
+      inputs: { manual: Record<string, unknown> }
+    }
+    expect(fresh.summary.name).toBeNull()
+    expect(fresh.library).toBeNull()
+    expect(fresh.track).toBeNull()
+    expect(fresh.inputs.manual).toEqual({})
+
+    const reopened = (await invoke('openSession', { id: before.current?.id })) as {
+      summary: { name: string | null }
+      library: { photos: { id: string }[] }
+      track: { count: number }
+      inputs: { manual: Record<string, unknown> }
+    }
+    expect(reopened.summary.name).toBe('Synthetic trip')
+    expect(reopened.library.photos[0]?.id).toBe(photoId)
+    expect(reopened.track.count).toBe(663)
+    expect(reopened.inputs.manual).toEqual({ [photoId]: { lat: 49.28, lon: -123.12, ele: null } })
+
+    // Opening the same folder again stays in that session; the manual placement survives.
+    chooseFolder.mockResolvedValueOnce(dir)
+    await invoke('openFolder')
+    const again = (await invoke('getSessions')) as { current: { id?: string } }
+    expect(again.current.id).toBe(before.current?.id)
+
+    // Deleting it forgets the trip and continues in an empty untitled session.
+    const cleared = (await invoke('deleteSession', { id: before.current?.id })) as {
+      summary: { name: string | null }
+      library: unknown
+      track: unknown
+    }
+    expect(cleared.summary.name).toBeNull()
+    expect(cleared.library).toBeNull()
+    expect(cleared.track).toBeNull()
+    const gone = (await invoke('getSessions')) as {
+      current: { name: string | null }
+      sessions: { name: string | null }[]
+    }
+    expect(gone.current.name).toBeNull()
+    expect(gone.sessions.some((s) => s.name === 'Synthetic trip')).toBe(false)
   })
 
   it('returns null without loading anything when the folder dialog is cancelled', async () => {

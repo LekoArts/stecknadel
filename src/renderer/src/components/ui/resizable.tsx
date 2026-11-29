@@ -34,7 +34,14 @@ function ResizableHandle({ className, ...props }: ResizablePrimitive.SeparatorPr
       data-slot="resizable-handle"
       className={cn(
         // A transparent gutter: the group's background shows between the cards.
-        'relative flex w-panel-gutter items-center justify-center rounded-full bg-transparent focus-visible:ring-1 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:outline-hidden aria-[orientation=horizontal]:h-panel-gutter aria-[orientation=horizontal]:w-full data-[separator=hover]:bg-ring/25 data-[separator=active]:bg-ring/40',
+        'relative flex w-panel-gutter items-center justify-center bg-transparent focus-visible:ring-1 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:outline-hidden aria-[orientation=horizontal]:h-panel-gutter aria-[orientation=horizontal]:w-full',
+        // The grab area is the whole gutter; what shows is a hairline thumb, and only while
+        // the pointer is on it or the panel is being dragged.
+        'before:pointer-events-none before:absolute before:inset-y-2 before:w-0.5 before:rounded-full before:bg-transparent before:transition-colors before:duration-150',
+        'aria-[orientation=horizontal]:before:inset-x-2 aria-[orientation=horizontal]:before:inset-y-auto aria-[orientation=horizontal]:before:h-0.5 aria-[orientation=horizontal]:before:w-auto',
+        // Neutral ink, never the accent: a gutter is chrome, not part of the map or photos.
+        'hover:before:bg-black/15 data-[separator=active]:before:bg-black/25',
+        'dark:hover:before:bg-white/15 dark:data-[separator=active]:before:bg-white/25',
         className,
       )}
       {...props}

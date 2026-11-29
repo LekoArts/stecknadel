@@ -4,12 +4,14 @@ import { effectivePhoto } from '@shared/effective'
 import type {
   CameraMenuAction,
   DawarichState,
+  FileMenuState,
   IpcEventName,
   IpcEvents,
   IpcOutput,
   UpdateState,
 } from '@shared/ipc'
-import type { CameraSummary } from '@shared/library'
+import type { CameraSummary, LibrarySnapshot } from '@shared/library'
+import type { SessionState } from '@shared/session'
 import type { MapSource, SettingsView } from '@shared/settings'
 import { summarizeTrack, type Track } from '@shared/track/types'
 import { reportCsv, type WriteReport } from '@shared/write'
@@ -22,6 +24,8 @@ import type { Library } from './library/library'
 import { readMetadata } from './library/metadata'
 import type { PreviewContext, PreviewEngine } from './preview'
 import type { Secrets } from './secrets'
+import type { Sessions, StoredSession } from './sessions'
+import { sessionSummary } from './sessions'
 import type { SettingsStore } from './settings'
 import type { ThumbnailCache } from './thumbs'
 import { bridgeTrack } from './track/bridge'
@@ -51,6 +55,10 @@ export interface HandlerDeps {
   showCameraMenu: (camera: CameraSummary) => Promise<CameraMenuAction | null>
   /** Where write journals live (`userData/journal`). */
   journalDir: string
+  /** The trips the app remembers: folder, track, inputs, writes. */
+  sessions: Sessions
+  /** Keeps the File menu's items in step with what the window can offer. */
+  setMenuState: (state: FileMenuState) => void
   send: <E extends IpcEventName>(event: E, payload: IpcEvents[E]) => void
 }
 
@@ -58,6 +66,7 @@ export function createHandlers(deps: HandlerDeps): Handlers {
   const { library, settings, secrets, tracks } = deps
   const zoneCache = new WeakMap<Track, Promise<(string | null)[]>>()
   const journals = new Journals(deps.journalDir)
+  const sessions = deps.sessions
   const recovery = new Recovery(deps.et, journals)
   // Writes, restores and cleanups touch the same files and journals: one at a time.
   let disk: Promise<unknown> = Promise.resolve()
@@ -104,6 +113,38 @@ export function createHandlers(deps: HandlerDeps): Handlers {
     secureStorage: secrets.available(),
   })
 
+  /** Puts a stored session back: its track in main, its folder in the library. */
+  const sessionState = async (session: StoredSession): Promise<SessionState> => {
+    // Read the points only now: the session file itself carries the hash and the summary.
+    const storedTrack = await sessions.track(session)
+    tracks.current = storedTrack
+    let snapshot: LibrarySnapshot | null = null
+    if (session.folder !== null && session.folder === library.folder) snapshot = library.snapshot()
+    if (snapshot === null && session.folder !== null) {
+      try {
+        snapshot = await library.load(session.folder, (progress) =>
+          deps.send('libraryProgress', progress),
+        )
+      } catch {
+        // A folder that moved or was deleted: the session keeps the photos it can't read yet.
+        library.clear()
+      }
+    }
+    if (session.folder === null) library.clear()
+    return {
+      summary: sessionSummary(session),
+      library: snapshot,
+      track: storedTrack === null ? null : summarizeTrack(storedTrack),
+      inputs: session.inputs,
+    }
+  }
+
+  /** The session a track change belongs to; chatty callers keep the one on disk. */
+  const withSession = async (change: (id: string) => Promise<unknown>): Promise<void> => {
+    const current = await sessions.current()
+    if (current) await change(current.id)
+  }
+
   const settingsView = (): SettingsView => {
     const { matching, writing, mapSource } = settings.get()
     return {
@@ -130,12 +171,24 @@ export function createHandlers(deps: HandlerDeps): Handlers {
 
   return {
     getAppInfo: () => deps.appInfo(),
+    setMenu: async (state) => {
+      deps.setMenuState(state)
+      return null
+    },
     getUpdate: async () => deps.updates.state(),
     installUpdate: async () => deps.updates.install(),
     openFolder: async () => {
       const folder = await deps.chooseFolder()
       if (!folder) return null
-      return library.load(folder, (progress) => deps.send('libraryProgress', progress))
+      const snapshot = await library.load(folder, (progress) =>
+        deps.send('libraryProgress', progress),
+      )
+      if (!snapshot) return null
+      const current = await sessions.current()
+      // A session is one trip: a different folder starts a new one. A named session stays for
+      // coming back to; an untitled one is replaced by the new trip.
+      if (current?.folder !== folder) await sessions.create(folder)
+      return snapshot
     },
     getThumbnail: async ({ id }) => {
       const photo = library.resolve(id)
@@ -162,6 +215,7 @@ export function createHandlers(deps: HandlerDeps): Handlers {
       const track = parseGpx(await readFile(file, 'utf8'), basename(file))
       if (track.points.length === 0) throw new Error('This GPX file has no points with a time')
       tracks.current = track
+      await withSession((id) => sessions.setTrack(id, track))
       return summarizeTrack(track)
     },
     saveDawarichSettings: async ({ url, key }) => {
@@ -178,6 +232,7 @@ export function createHandlers(deps: HandlerDeps): Handlers {
         deps.send('trackProgress', p),
       )
       tracks.current = track
+      await withSession((id) => sessions.setTrack(id, track))
       return summarizeTrack(track)
     },
     getTrackGeometry: async () => {
@@ -227,6 +282,11 @@ export function createHandlers(deps: HandlerDeps): Handlers {
         const result = await writer.write(generation, writing, ids)
         if (result.kind !== 'done') return result
         lastReport = result.report
+        const writeId = result.report.writeId
+        if (writeId) {
+          const written = result.report.rows.filter((r) => r.outcome === 'written').length
+          await withSession((id) => sessions.addWrite(id, { id: writeId, photos: written }))
+        }
         return { ...result, library: await library.reload() }
       }),
     exportReport: async () => {
@@ -239,11 +299,56 @@ export function createHandlers(deps: HandlerDeps): Handlers {
     reloadFolder: () => library.reload(),
     clearPhotos: async () => {
       library.clear()
+      await withSession((id) => sessions.setFolder(id, null))
       return null
     },
     clearTrack: async () => {
       tracks.current = null
+      await withSession((id) => sessions.setTrack(id, null))
       // Not the Dawarich state: the saved address stays, and so does its status.
+      return null
+    },
+    getSessions: async () => {
+      const current = await sessions.current()
+      return {
+        current: current === null ? null : sessionSummary(current),
+        sessions: await sessions.list(),
+      }
+    },
+    openSession: ({ id }) =>
+      onDisk(async () => {
+        const current = await sessions.current()
+        // An untitled session is not saved anywhere: switching away simply drops it.
+        if (current && current.name === null && current.id !== id)
+          await sessions.discard(current.id)
+        const session = await sessions.open(id)
+        if (!session) throw new Error('This session is no longer on disk')
+        return sessionState(session)
+      }),
+    newSession: () =>
+      onDisk(async () => {
+        const current = await sessions.current()
+        if (current?.name === null) await sessions.discard(current.id)
+        const session = await sessions.create(null)
+        return sessionState(session)
+      }),
+    deleteSession: ({ id }) =>
+      onDisk(async () => {
+        if (!(await sessions.delete(id)))
+          throw new Error('That session is no longer the current one')
+        // The trip's track blob is unreferenced now; drop it with the file.
+        await sessions.collectGarbage()
+        const current = await sessions.current()
+        if (current?.name === null) await sessions.discard(current.id)
+        return sessionState(await sessions.create(null))
+      }),
+    nameSession: async ({ id, name }) => {
+      const session = await sessions.name(id, name)
+      if (!session) throw new Error('That session is no longer the current one')
+      return sessionSummary(session)
+    },
+    saveSessionInputs: async ({ id, inputs }) => {
+      await sessions.saveInputs(id, inputs)
       return null
     },
     // Listing expires and prunes journals, so it queues with the rest.

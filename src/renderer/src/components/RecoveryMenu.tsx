@@ -122,7 +122,9 @@ export function RecoveryMenu({ writes, onChanged }: RecoveryMenuProps): React.JS
               variant="outline"
               aria-label="Recent writes"
               title="Recent writes"
-              className="pointer-events-auto size-[38px] rounded-lg bg-background/95 shadow-sm"
+              // The outline variant turns translucent on a dark page; this chip sits on the map,
+              // where it must stay opaque in both themes.
+              className="pointer-events-auto size-[38px] rounded-lg bg-background/95 shadow-sm dark:bg-background/95 dark:hover:bg-popover"
             >
               <History />
             </Button>

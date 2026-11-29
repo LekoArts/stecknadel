@@ -8,6 +8,7 @@ import type {
 } from './library'
 import { PHOTO_ID_PATTERN } from './library'
 import { type PreviewSnapshot, previewInputSchema, type TrackGeometry } from './preview'
+import { type SessionState, type SessionSummary, sessionInputsSchema } from './session'
 import { type SettingsView, saveSettingsSchema } from './settings'
 import type { TrackSummary } from './track/types'
 import {
@@ -178,6 +179,52 @@ export const ipcContract = {
     input: z.undefined(),
     output: z.custom<null>(),
   },
+  /** Every session, newest first, and the one the app is working in. */
+  getSessions: {
+    input: z.undefined(),
+    output: z.custom<{ current: SessionSummary | null; sessions: SessionSummary[] }>(),
+  },
+  /** Makes a session current: loads its folder and track, returns its inputs. */
+  openSession: {
+    input: z.strictObject({ id: z.string().regex(/^[0-9a-f-]{36}$/) }),
+    output: z.custom<SessionState>(),
+  },
+  /** Starts an untitled session; the untitled one it replaces is discarded. */
+  newSession: {
+    input: z.undefined(),
+    output: z.custom<SessionState>(),
+  },
+  /** Deletes the current session and continues in a fresh untitled one. */
+  deleteSession: {
+    input: z.strictObject({ id: z.string().regex(/^[0-9a-f-]{36}$/) }),
+    output: z.custom<SessionState>(),
+  },
+  /** Names (or renames) a session; it is saved from then on. */
+  nameSession: {
+    input: z.strictObject({
+      id: z.string().regex(/^[0-9a-f-]{36}$/),
+      name: z.string().trim().min(1).max(100),
+    }),
+    output: z.custom<SessionSummary>(),
+  },
+  /** Autosave: the inputs (camera time, placements, filters) given so far. */
+  saveSessionInputs: {
+    input: z.strictObject({
+      id: z.string().regex(/^[0-9a-f-]{36}$/),
+      inputs: sessionInputsSchema,
+    }),
+    output: z.custom<null>(),
+  },
+  /** The File menu's enabled items, so a menu item never opens a dialog that cannot work. */
+  setMenu: {
+    input: z.strictObject({
+      canNewSession: z.boolean(),
+      canOpenFolder: z.boolean(),
+      canChangeTrack: z.boolean(),
+      canWrite: z.boolean(),
+    }),
+    output: z.custom<null>(),
+  },
   /** Recent writes that can still be restored or have backups. */
   listWrites: {
     input: z.undefined(),
@@ -228,6 +275,17 @@ export type UpdateState =
 /** A View menu panel command. */
 export type PanelCommand = 'cameras' | 'photos' | 'metadata' | 'map-only'
 
+/** A File menu command: the renderer owns the dialogs, the menu only names the action. */
+export type MenuCommand = 'new-session' | 'open-folder' | 'change-track' | 'write'
+
+/** What the File menu can offer right now; main disables the rest. */
+export interface FileMenuState {
+  canNewSession: boolean
+  canOpenFolder: boolean
+  canChangeTrack: boolean
+  canWrite: boolean
+}
+
 /** What the camera row's context menu returned. */
 export type CameraMenuAction = 'rename' | 'copy'
 
@@ -238,6 +296,8 @@ export interface IpcEvents {
   panel: PanelCommand
   /** The app menu's Settings item. */
   openSettings: null
+  /** The app menu's File items. */
+  menu: MenuCommand
   writeProgress: WriteProgress
   update: UpdateState
 }
@@ -247,6 +307,7 @@ export const ipcEventNames: IpcEventName[] = [
   'trackProgress',
   'panel',
   'openSettings',
+  'menu',
   'writeProgress',
   'update',
 ]

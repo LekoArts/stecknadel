@@ -1,4 +1,4 @@
-import type { PanelCommand } from '@shared/ipc'
+import type { FileMenuState, MenuCommand, PanelCommand } from '@shared/ipc'
 import { Menu, type MenuItemConstructorOptions } from 'electron'
 
 const PANEL_ITEMS: { id: PanelCommand; label: string; accelerator: string }[] = [
@@ -16,6 +16,23 @@ export function panelShortcut(input: Electron.Input): PanelCommand | null {
   return PANEL_ITEMS.find((item) => item.accelerator.endsWith(`+${input.key}`))?.id ?? null
 }
 
+/** Nothing can be done until the window says what it holds. */
+const NOTHING_OPEN: FileMenuState = {
+  canNewSession: false,
+  canOpenFolder: true,
+  canChangeTrack: false,
+  canWrite: false,
+}
+
+interface MenuCallbacks {
+  onPanel: (command: PanelCommand) => void
+  onSettings: () => void
+  onMenu: (command: MenuCommand) => void
+}
+
+let callbacks: MenuCallbacks | null = null
+let fileState: FileMenuState = NOTHING_OPEN
+
 /**
  * The app menu. Main handles the panel keys before the page sees them (see panelShortcut);
  * preventing that input also keeps the menu from acting on it, so the menu only shows the keys.
@@ -24,7 +41,55 @@ export function panelShortcut(input: Electron.Input): PanelCommand | null {
 export function installMenu(
   onPanel: (command: PanelCommand) => void,
   onSettings: () => void,
+  onMenu: (command: MenuCommand) => void,
+  state: FileMenuState = NOTHING_OPEN,
 ): void {
+  callbacks = { onPanel, onSettings, onMenu }
+  fileState = state
+  apply()
+}
+
+/** The window's state changed: rebuild (menus are immutable once built). */
+export function setFileMenuState(state: FileMenuState): void {
+  fileState = state
+  apply()
+}
+
+function apply(): void {
+  if (!callbacks) return
+  Menu.setApplicationMenu(Menu.buildFromTemplate(template(callbacks, fileState)))
+}
+
+function fileItems(
+  onMenu: MenuCallbacks['onMenu'],
+  state: FileMenuState,
+): MenuItemConstructorOptions[] {
+  const item = (
+    label: string,
+    accelerator: string,
+    command: MenuCommand,
+    enabled: boolean,
+  ): MenuItemConstructorOptions => ({
+    label,
+    accelerator,
+    enabled,
+    click: () => onMenu(command),
+  })
+  return [
+    item('New Session', 'Cmd+N', 'new-session', state.canNewSession),
+    item('Open Folder…', 'Cmd+O', 'open-folder', state.canOpenFolder),
+    item('Change Track…', 'Cmd+Shift+T', 'change-track', state.canChangeTrack),
+    { type: 'separator' },
+    item('Write…', 'Cmd+Shift+W', 'write', state.canWrite),
+    { type: 'separator' },
+    { role: 'close' },
+  ]
+}
+
+function template(
+  { onPanel, onSettings, onMenu }: MenuCallbacks,
+  state: FileMenuState,
+): MenuItemConstructorOptions[] {
   const isMac = process.platform === 'darwin'
   const settings: MenuItemConstructorOptions = {
     id: 'settings',
@@ -33,7 +98,7 @@ export function installMenu(
     accelerator: 'CmdOrCtrl+,',
     click: onSettings,
   }
-  const template: MenuItemConstructorOptions[] = [
+  return [
     ...(isMac
       ? [
           {
@@ -54,8 +119,9 @@ export function installMenu(
           } satisfies MenuItemConstructorOptions,
         ]
       : []),
+    // The File menu's trip actions are the macOS ones; Windows keeps its Settings and Quit there.
     isMac
-      ? { role: 'fileMenu' }
+      ? { label: 'File', submenu: fileItems(onMenu, state) }
       : { role: 'fileMenu', submenu: [settings, { type: 'separator' }, { role: 'quit' }] },
     { role: 'editMenu' },
     {
@@ -80,5 +146,4 @@ export function installMenu(
     },
     { role: 'windowMenu' },
   ]
-  Menu.setApplicationMenu(Menu.buildFromTemplate(template))
 }

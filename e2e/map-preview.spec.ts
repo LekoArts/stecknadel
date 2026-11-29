@@ -276,7 +276,7 @@ test('camera zones come from the track, and one camera’s changes copy onto ano
     await expect(label('Camera A')).toHaveText('Europe/Zurich + 1 change')
 
     await selectCamera(page, 'Camera C')
-    await panel.getByRole('button', { name: 'Copy from camera' }).click()
+    await panel.getByRole('button', { name: 'Copy the time zone from another camera' }).click()
     await page
       .getByRole('dialog', { name: 'Copy time zones from' })
       .getByRole('button', { name: /^Camera A/ })

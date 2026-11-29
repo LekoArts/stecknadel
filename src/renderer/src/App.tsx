@@ -2,15 +2,26 @@ import { CameraList } from '@renderer/components/CameraList'
 import { CameraTimePanel, type TimeOrigin } from '@renderer/components/CameraTimePanel'
 import { MapPanel } from '@renderer/components/MapPanel'
 import { MetadataPanel } from '@renderer/components/MetadataPanel'
+import { OpenSessionButton } from '@renderer/components/OpenSessionButton'
 import { PanelToggles } from '@renderer/components/PanelToggles'
 import { PhotoGrid, TILE_WIDTHS } from '@renderer/components/PhotoGrid'
 import { PhotoList } from '@renderer/components/PhotoList'
 import { PhotosToolbar, type PhotoView } from '@renderer/components/PhotosToolbar'
 import { RecoveryMenu } from '@renderer/components/RecoveryMenu'
+import { SaveSessionDialog } from '@renderer/components/SaveSessionDialog'
+import { SessionPicker } from '@renderer/components/SessionPicker'
 import { SettingsDialog } from '@renderer/components/SettingsDialog'
 import { TrackDialog } from '@renderer/components/TrackDialog'
 import { TrackPanel } from '@renderer/components/TrackPanel'
 import { Button } from '@renderer/components/ui/button'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@renderer/components/ui/dialog'
 import {
   ResizableHandle,
   ResizablePanel,
@@ -38,10 +49,11 @@ import { clearThumbnailCache } from '@renderer/lib/thumbnails'
 import { localZone } from '@renderer/lib/time'
 import { writeScopes } from '@renderer/lib/writeScopes'
 import { effectivePhoto } from '@shared/effective'
-import type { DawarichState } from '@shared/ipc'
+import type { DawarichState, MenuCommand } from '@shared/ipc'
 import type { LibraryProgress, LibrarySnapshot, PhotoSummary } from '@shared/library'
 import { PLACED_KINDS, STATUS_LABELS } from '@shared/match/status'
 import type { Position, TrackGeometry } from '@shared/preview'
+import type { SessionInputs, SessionState, SessionSummary } from '@shared/session'
 import type { SettingsView } from '@shared/settings'
 import { applyOffsetCandidate } from '@shared/time/applyOffset'
 import {
@@ -61,14 +73,16 @@ import {
 } from '@shared/track/range'
 import type { TrackSummary } from '@shared/track/types'
 import type { JournalView } from '@shared/write'
-import { FolderOpen, TriangleAlert } from 'lucide-react'
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { FolderOpen, Plus, TriangleAlert } from 'lucide-react'
+import { useCallback, useEffect, useEffectEvent, useMemo, useState } from 'react'
 import { useDefaultLayout } from 'react-resizable-panels'
 import { UpdateNotice } from './components/UpdateNotice'
 
 /** The map and its overlays need this much room; it never collapses, so the panel toggles stay reachable. */
 const CENTER_MIN_WIDTH = 360
 const MAP_MIN_HEIGHT = 200
+type PendingSession = { open: string | null } | { photos: true }
+
 const VIEW_KEY = 'stecknadel.photoView.v1'
 const TILE_KEY = 'stecknadel.tileWidth.v1'
 
@@ -103,7 +117,7 @@ export default function App(): React.JSX.Element {
   const [dawarich, setDawarich] = useState<DawarichState | null>(null)
   // Session only: across trips just the camera's name is remembered (user decision 4).
   const [timeSettings, setTimeSettings] = useState<Record<string, CameraTimeSettings>>({})
-  const [fetchRequest, setFetchRequest] = useState<{ range: FetchRange } | null>(null)
+
   const [manual, setManual] = useState<Record<string, Position>>({})
   const [geometry, setGeometry] = useState<TrackGeometry | null>(null)
   /** The zone at each track point, for detecting camera zones; null until looked up. */
@@ -111,6 +125,17 @@ export default function App(): React.JSX.Element {
   const [settings, setSettings] = useState<SettingsView | null>(null)
   const [mapRevision, setMapRevision] = useState(0)
   const [writes, setWrites] = useState<JournalView[]>([])
+  /** The trip being worked on, and every trip the app remembers. */
+  const [session, setSession] = useState<SessionSummary | null>(null)
+  const [sessions, setSessions] = useState<SessionSummary[]>([])
+  /** What the save dialog runs after it closes: another session, a new one, or another folder. */
+  const [pendingSession, setPendingSession] = useState<PendingSession | null>(null)
+  const [namingSession, setNamingSession] = useState(false)
+  const [confirmDelete, setConfirmDelete] = useState(false)
+  const [deleteBusy, setDeleteBusy] = useState(false)
+  const [deleteError, setDeleteError] = useState<string | null>(null)
+  /** Opens the track dialog: the outside-range banner's range, or the picker's plain request. */
+  const [trackRequest, setTrackRequest] = useState<{ range?: FetchRange } | null>(null)
   /** Failed loads, by resource: shown on the map and retried from there. */
   const [loadErrors, setLoadErrors] = useState<Partial<Record<LoadSource, string>>>({})
   const [retries, setRetries] = useState<RetryCounts>(NO_RETRIES)
@@ -187,6 +212,20 @@ export default function App(): React.JSX.Element {
     timeSettings[key] ? 'user' : detected.has(key) ? 'track' : 'default'
   const preview = usePreview(libraryPhotos, track, cameraSettings, manual, settingsKey)
 
+  const sessionInputs = useMemo<SessionInputs>(
+    () => ({ timeSettings, manual, cameraFilter, statusFilter }),
+    [timeSettings, manual, cameraFilter, statusFilter],
+  )
+  // Autosave: only the name is ever explicit.
+  useEffect(() => {
+    const id = session?.id
+    if (!id) return
+    const timer = setTimeout(() => {
+      window.stecknadel.saveSessionInputs({ id, inputs: sessionInputs }).catch(() => {})
+    }, 400)
+    return () => clearTimeout(timer)
+  }, [session?.id, sessionInputs])
+
   // Bridged stays depend on the matching settings too.
   // biome-ignore lint/correctness/useExhaustiveDependencies: matchingKey and retries are triggers
   useEffect(() => {
@@ -232,17 +271,27 @@ export default function App(): React.JSX.Element {
   // biome-ignore lint/correctness/useExhaustiveDependencies: retries are triggers
   useEffect(() => {
     let current = true
-    window.stecknadel.getTrackState().then(
-      (state) => {
+    const start = async (): Promise<void> => {
+      const [trackState, list] = await Promise.all([
+        window.stecknadel.getTrackState(),
+        window.stecknadel.getSessions(),
+      ])
+      if (!current) return
+      setDawarich(trackState.dawarich)
+      setTrack(trackState.track)
+      setSession(list.current)
+      setSessions(list.sessions)
+      // Come back to the trip that was open last time, folder and inputs included.
+      if (list.current) {
+        const state = await window.stecknadel.openSession({ id: list.current.id })
         if (!current) return
-        setTrack(state.track)
-        setDawarich(state.dawarich)
-        settle('track', null)
-      },
-      (error) => {
-        if (current) settle('track', ipcErrorMessage(error))
-      },
-    )
+        applySession(state)
+      }
+      settle('track', null)
+    }
+    start().catch((error) => {
+      if (current) settle('track', ipcErrorMessage(error))
+    })
     return () => {
       current = false
     }
@@ -277,16 +326,24 @@ export default function App(): React.JSX.Element {
   )
 
   const openFolder = async (): Promise<void> => {
+    // The map overlay and the toolbar button both land here; one dialog at a time.
+    if (load.status === 'loading') return
     setLoad({ status: 'loading', progress: null })
+    const before = session?.id ?? null
     try {
       const snapshot = await window.stecknadel.openFolder()
       if (snapshot) {
         clearThumbnailCache()
         setLibrary(snapshot)
-        setManual({})
-        setCameraFilter(null)
-        setStatusFilter(null)
         setSelection(EMPTY_SELECTION)
+        const list = await refreshSessions()
+        // Another trip started: its own inputs begin empty.
+        if ((list.current?.id ?? null) !== before) {
+          setTimeSettings({})
+          setManual({})
+          setCameraFilter(null)
+          setStatusFilter(null)
+        }
       }
       setLoad({ status: 'idle' })
     } catch (error) {
@@ -296,6 +353,13 @@ export default function App(): React.JSX.Element {
 
   const refreshWrites = (): void => {
     window.stecknadel.listWrites().then(setWrites, () => setWrites([]))
+    window.stecknadel.getSessions().then(
+      ({ current, sessions }) => {
+        setSession(current)
+        setSessions(sessions)
+      },
+      () => {},
+    )
   }
   useEffect(refreshWrites, [])
 
@@ -321,6 +385,75 @@ export default function App(): React.JSX.Element {
   const reloadAfterRestore = (): void => {
     refreshWrites()
     window.stecknadel.reloadFolder().then(showWritten, () => {})
+  }
+
+  /** Puts a session's saved state back in the window. */
+  const applySession = (state: SessionState): void => {
+    clearThumbnailCache()
+    setSession(state.summary)
+    setLibrary(state.library)
+    setTrack(state.track)
+    setTimeSettings(state.inputs.timeSettings)
+    setManual(state.inputs.manual)
+    setCameraFilter(state.inputs.cameraFilter)
+    setStatusFilter(state.inputs.statusFilter)
+    setSelection(EMPTY_SELECTION)
+  }
+
+  const refreshSessions = async (): Promise<{
+    current: SessionSummary | null
+    sessions: SessionSummary[]
+  }> => {
+    const list = await window.stecknadel.getSessions()
+    setSession(list.current)
+    setSessions(list.sessions)
+    return list
+  }
+
+  const startNewSession = async (): Promise<void> => {
+    applySession(await window.stecknadel.newSession())
+    await refreshSessions()
+  }
+
+  const openSessionById = async (id: string): Promise<void> => {
+    applySession(await window.stecknadel.openSession({ id }))
+    await refreshSessions()
+  }
+
+  /**
+   * The session picker and the new-session button. An untitled session with a folder or a track
+   * holds work that only this window knows: ask about it first. An empty one is replaced freely.
+   */
+  const requestSession = (open: string | null): void => {
+    if (open !== null && open === session?.id) return
+    const unsaved =
+      session?.name === null && (session.folderName !== null || session.track !== null)
+    if (unsaved) setPendingSession({ open })
+    else if (open !== null) void openSessionById(open)
+    else void startNewSession()
+  }
+
+  /** "Change photos…" leaves this trip too, so an untitled session asks first. */
+  const requestChangePhotos = (): void => {
+    if (session?.name === null && (session.folderName !== null || session.track !== null))
+      setPendingSession({ photos: true })
+    else void openFolder()
+  }
+
+  // The File menu names actions; the dialogs that run them live here.
+  const onMenu = useEffectEvent((command: MenuCommand) => {
+    if (command === 'new-session') requestSession(null)
+    else if (command === 'open-folder') void openFolder()
+    else if (command === 'change-track') setTrackRequest({})
+    else setWriteOpen(true)
+  })
+  useEffect(() => window.stecknadel.on('menu', (command) => onMenu(command)), [])
+
+  const finishPending = async (pending: PendingSession): Promise<void> => {
+    setPendingSession(null)
+    if ('photos' in pending) await openFolder()
+    else if (pending.open !== null) await openSessionById(pending.open)
+    else await startNewSession()
   }
 
   const renameCamera = async (key: string, name: string): Promise<void> => {
@@ -394,6 +527,7 @@ export default function App(): React.JSX.Element {
   }, [preview.snapshot, cameraPhotos, statuses, utcs])
   // Without a preview there are no statuses to filter by.
   const activeStatusFilter = groupCounts ? statusFilter : null
+  const savedSessions = sessions.filter((entry) => entry.name !== null)
   const shownPhotos = useMemo(() => {
     const filtered =
       activeStatusFilter === null
@@ -440,6 +574,24 @@ export default function App(): React.JSX.Element {
       canWrite,
     })
   }, [selection, selected, library, filtered, shownPhotos, cameraNames, libraryPhotos, canWrite])
+
+  // A menu item is only enabled when its dialog could do something.
+  const writableNow =
+    settings !== null &&
+    library !== null &&
+    preview.snapshot !== null &&
+    !preview.running &&
+    scopes.some((scope) => scope.writable.length > 0)
+  useEffect(() => {
+    window.stecknadel
+      .setMenu({
+        canNewSession: session !== null,
+        canOpenFolder: true,
+        canChangeTrack: library !== null,
+        canWrite: writableNow,
+      })
+      .catch(() => {})
+  }, [session, library, writableNow])
 
   /** Selecting from the map: filters that would hide the photo get out of the way. */
   const selectFromMap = (id: string | null): void => {
@@ -514,30 +666,69 @@ export default function App(): React.JSX.Element {
           >
             {/* The panel's own chrome sits on the gutter: the cards below hold only data. */}
             <div className="flex shrink-0 items-center gap-1">
-              {library ? (
-                <TrackDialog
-                  state={dawarich}
-                  defaultRange={fetchRange}
-                  openRequest={fetchRequest}
-                  onState={setDawarich}
-                  onTrack={setTrack}
-                />
-              ) : (
-                <Button size="sm" onClick={() => void openFolder()} disabled={loading}>
-                  <FolderOpen />
-                  Open folder
-                </Button>
-              )}
-              {settings && (
-                <SettingsDialog
-                  settings={settings}
-                  onSaved={setSettings}
-                  onPmtilesChosen={(next) => {
-                    setSettings(next)
-                    setMapRevision((r) => r + 1)
+              {/* Onboarding is not a session yet: until a track is loaded the row only offers the
+                  next step, not trip switching. */}
+              {library && track ? (
+                <SessionPicker
+                  sessions={sessions}
+                  current={session}
+                  onSelect={requestSession}
+                  onSave={() => setNamingSession(true)}
+                  onChangeTrack={() => setTrackRequest({})}
+                  onChangePhotos={requestChangePhotos}
+                  onDelete={() => {
+                    setDeleteError(null)
+                    setConfirmDelete(true)
                   }}
                 />
+              ) : library ? null : (
+                <div className="flex w-full items-center justify-between gap-1">
+                  <Button size="sm" onClick={() => void openFolder()} disabled={loading}>
+                    <FolderOpen />
+                    Open folder
+                  </Button>
+                  {/* A saved trip is a way in that does not start from a folder. */}
+                  {savedSessions.length > 0 && (
+                    <OpenSessionButton sessions={savedSessions} onOpen={requestSession} />
+                  )}
+                </div>
               )}
+              {/* Once a track is loaded the session picker takes this row; the dialog stays
+                  mounted so "Change track…" can open it. */}
+              <TrackDialog
+                state={dawarich}
+                defaultRange={fetchRange}
+                openRequest={trackRequest}
+                hidden={track !== null || !library}
+                onState={setDawarich}
+                onTrack={(next) => {
+                  setTrack(next)
+                  void refreshSessions()
+                }}
+              />
+              <div className="ml-auto flex items-center gap-1">
+                {session && track && (
+                  <Button
+                    size="icon-sm"
+                    aria-label="New session"
+                    title="New session"
+                    data-testid="new-session"
+                    onClick={() => requestSession(null)}
+                  >
+                    <Plus className="size-4.5" strokeWidth={2.25} />
+                  </Button>
+                )}
+                {settings && (
+                  <SettingsDialog
+                    settings={settings}
+                    onSaved={setSettings}
+                    onPmtilesChosen={(next) => {
+                      setSettings(next)
+                      setMapRevision((r) => r + 1)
+                    }}
+                  />
+                )}
+              </div>
             </div>
             <div className="panel-edge shadow-panel flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg bg-sidebar">
               {library ? (
@@ -551,7 +742,9 @@ export default function App(): React.JSX.Element {
                     onRename={renameCamera}
                   />
                   {selectedCamera && (
-                    <div className="mt-1">
+                    // The same spacing the panel keeps under its rule: the border sits halfway
+                    // between the camera row above and the heading below.
+                    <div className="mt-3">
                       <CameraTimePanel
                         key={selectedCamera.key}
                         camera={selectedCamera}
@@ -638,6 +831,8 @@ export default function App(): React.JSX.Element {
                   onSelect={selectFromMap}
                   onApplyOffset={applyOffset}
                   onManual={setPlacement}
+                  onOpenFolder={() => void openFolder()}
+                  onSelectTrack={() => setTrackRequest({})}
                 />
                 <div className="pointer-events-none absolute top-3 right-3 z-10 flex items-start gap-2">
                   <RecoveryMenu writes={writes} onChanged={reloadAfterRestore} />
@@ -700,7 +895,7 @@ export default function App(): React.JSX.Element {
                           className="h-7"
                           onClick={() => {
                             const source = track.source as { start: string; end: string }
-                            setFetchRequest({
+                            setTrackRequest({
                               range: rangeCovering(outside, {
                                 start: source.start,
                                 end: source.end,
@@ -824,6 +1019,74 @@ export default function App(): React.JSX.Element {
           )}
         </ResizablePanel>
       </ResizablePanelGroup>
+      <SaveSessionDialog
+        open={pendingSession !== null || namingSession}
+        mode={pendingSession ? 'replace' : 'name'}
+        onOpenChange={(open) => {
+          if (open) return
+          setPendingSession(null)
+          setNamingSession(false)
+        }}
+        onSave={async (name) => {
+          if (session) await window.stecknadel.nameSession({ id: session.id, name })
+          await refreshSessions()
+          setNamingSession(false)
+          if (pendingSession) await finishPending(pendingSession)
+        }}
+        onDiscard={() => {
+          const pending = pendingSession
+          setPendingSession(null)
+          if (pending) void finishPending(pending)
+        }}
+      />
+      <Dialog
+        open={confirmDelete}
+        onOpenChange={(open) => {
+          if (deleteBusy) return
+          setConfirmDelete(open)
+          if (!open) setDeleteError(null)
+        }}
+      >
+        <DialogContent className="sm:max-w-sm">
+          <DialogHeader>
+            <DialogTitle>Delete this session?</DialogTitle>
+            <DialogDescription>
+              Stecknadel forgets this trip: its folder, track and the changes you made. The photos
+              themselves stay on disk, as do positions already written to them.
+            </DialogDescription>
+          </DialogHeader>
+          {deleteError && (
+            <p role="alert" className="text-destructive text-sm">
+              {deleteError}
+            </p>
+          )}
+          <DialogFooter className="pt-2">
+            <Button variant="ghost" disabled={deleteBusy} onClick={() => setConfirmDelete(false)}>
+              Cancel
+            </Button>
+            <Button
+              variant="destructive"
+              disabled={deleteBusy}
+              onClick={() => {
+                if (!session) return
+                setDeleteBusy(true)
+                setDeleteError(null)
+                window.stecknadel
+                  .deleteSession({ id: session.id })
+                  .then(async (state) => {
+                    applySession(state)
+                    await refreshSessions()
+                    setConfirmDelete(false)
+                  })
+                  .catch((error: unknown) => setDeleteError(ipcErrorMessage(error)))
+                  .finally(() => setDeleteBusy(false))
+              }}
+            >
+              Delete session
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
       <UpdateNotice />
     </>
   )

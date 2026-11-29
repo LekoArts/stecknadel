@@ -53,7 +53,8 @@
   --foreground: oklch(0.985 0 0);
   --card: oklch(0.205 0 0);
   --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.205 0 0);
+  /* One step above the cards: a menu floats over them, and shadows barely read on a dark page. */
+  --popover: oklch(0.245 0 0);
   --popover-foreground: oklch(0.985 0 0);
   --primary: oklch(0.56 0.225 262);
   --primary-foreground: oklch(0.99 0 0);
@@ -61,7 +62,7 @@
   --secondary-foreground: oklch(0.985 0 0);
   --muted: oklch(0.269 0 0);
   --muted-foreground: oklch(79.523% 0.00009 271.152);
-  --accent: oklch(0.269 0 0);
+  --accent: oklch(0.305 0 0);
   --accent-foreground: oklch(0.985 0 0);
   --destructive: oklch(0.704 0.191 22.216);
   --border: oklch(1 0 0 / 10%);
@@ -184,6 +185,10 @@
   button svg,
   [data-slot="button"] svg {
     opacity: 0.75;
+  }
+  /* An icon on its own has no label to defer to: it is the whole button. */
+  [data-slot="button"][data-size^="icon"] svg {
+    opacity: 1;
   }
   /*
    * Corners curve continuously into the edges, a superellipse, instead of turning on the circular

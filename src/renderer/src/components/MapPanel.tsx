@@ -46,6 +46,9 @@ interface MapPanelProps {
   onSelect: (id: string) => void
   onApplyOffset: (photo: PhotoSummary, candidate: OffsetCandidate) => void
   onManual: (id: string, position: Position | null) => void
+  /** The empty map asks for what it is missing; both open the same dialogs as the toolbar. */
+  onOpenFolder: () => void
+  onSelectTrack: () => void
 }
 
 type Finder = { candidates: OffsetCandidate[] } | null
@@ -67,6 +70,8 @@ export function MapPanel({
   onSelect,
   onApplyOffset,
   onManual,
+  onOpenFolder,
+  onSelectTrack,
 }: MapPanelProps): React.JSX.Element {
   const [mode, setMode] = useState<ClickMode>(null)
   const [finder, setFinder] = useState<Finder>(null)
@@ -173,14 +178,19 @@ export function MapPanel({
     >
       {empty && (
         <div className="pointer-events-none absolute inset-0 grid place-items-center">
-          <div className="rounded-lg bg-background/70 px-5 py-4 text-center shadow-sm backdrop-blur-sm">
-            <h1 className="font-semibold text-2xl tracking-tight">
+          <button
+            type="button"
+            data-testid="map-empty-action"
+            onClick={library ? onSelectTrack : onOpenFolder}
+            className="pointer-events-auto cursor-pointer rounded-lg bg-background/70 px-5 py-4 text-center shadow-sm outline-none backdrop-blur-sm transition-colors hover:bg-background/90 focus-visible:ring-[3px] focus-visible:ring-ring/50"
+          >
+            <span className="block font-semibold text-2xl tracking-tight">
               {library ? 'Select a track' : 'Open a folder'}
-            </h1>
-            <p className="mt-1 text-muted-foreground">
+            </span>
+            <span className="mt-1 block text-muted-foreground">
               {library ? 'Open a GPX file or fetch from Dawarich' : 'Choose your photos'}
-            </p>
-          </div>
+            </span>
+          </button>
         </div>
       )}
 

@@ -60,7 +60,7 @@ describe('the fixed UTC offset field', () => {
   it('shows an offset that came from another camera', () => {
     const { rerender } = show(fixed('-08:00'))
     expect(offsetField().value).toBe('-08:00')
-    // "Copy from camera" replaces this camera's segments with the other camera's.
+    // "Copy zone from…" replaces this camera's segments with the other camera's.
     rerender(fixed('+09:00'))
     expect(offsetField().value).toBe('+09:00')
   })

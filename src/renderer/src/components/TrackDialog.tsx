@@ -25,7 +25,9 @@ interface TrackDialogProps {
   /** The fetched track's range: the default for the next fetch. */
   defaultRange: FetchRange | null
   /** Opens the dialog with this range (the outside-range banner's "Fetch wider range"). */
-  openRequest: { range: FetchRange } | null
+  openRequest: { range?: FetchRange } | null
+  /** Renders only the dialog: another control opens it (the session picker's "Change track"). */
+  hidden?: boolean
   onState: (state: DawarichState) => void
   onTrack: (track: TrackSummary) => void
 }
@@ -54,6 +56,7 @@ export function TrackDialog({
   state,
   defaultRange,
   openRequest,
+  hidden = false,
   onState,
   onTrack,
 }: TrackDialogProps): React.JSX.Element {
@@ -90,7 +93,7 @@ export function TrackDialog({
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: react to new requests only
   useEffect(() => {
-    if (openRequest) onOpenChange(true, openRequest.range)
+    if (openRequest) onOpenChange(true, openRequest.range ?? defaultRange ?? lastWeek())
   }, [openRequest])
 
   const typedKey = key.trim() || undefined
@@ -146,12 +149,14 @@ export function TrackDialog({
 
   return (
     <Dialog open={open} onOpenChange={(next) => onOpenChange(next)}>
-      <DialogTrigger asChild>
-        <Button size="sm">
-          <Route />
-          Select track
-        </Button>
-      </DialogTrigger>
+      {!hidden && (
+        <DialogTrigger asChild>
+          <Button size="sm">
+            <Route />
+            Select track
+          </Button>
+        </DialogTrigger>
+      )}
       <DialogContent className="sm:max-w-md" showCloseButton={!busy && !loadingGpx}>
         <DialogHeader>
           <DialogTitle>Select a track</DialogTitle>

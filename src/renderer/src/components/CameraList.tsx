@@ -144,8 +144,12 @@ function CameraRow({
           className={rowClass(selected)}
         >
           <span className="flex min-w-0 flex-1 flex-col">
-            <span className="truncate" data-testid="camera-name">
-              {camera.name}
+            {/* The count shares the name's line, so the two centers line up at any font size. */}
+            <span className="flex items-center gap-2">
+              <span className="min-w-0 flex-1 truncate" data-testid="camera-name">
+                {camera.name}
+              </span>
+              <CountBadge count={camera.count} />
             </span>
             {renamed && (
               <span className="truncate font-normal text-muted-foreground text-xs">
@@ -169,9 +173,6 @@ function CameraRow({
               ))}
               {camera.recordsOffsets && !time?.fromPhotos && <Badge>Records offsets</Badge>}
             </span>
-          </span>
-          <span className="self-start">
-            <CountBadge count={camera.count} />
           </span>
         </button>
       )}
