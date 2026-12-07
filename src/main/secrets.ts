@@ -65,10 +65,11 @@ export class Secrets {
   }
 
   async setKey(key: string): Promise<void> {
-    if (!(await this.checkAvailable())) throw new SecretsUnavailableError()
-    const encrypted = await this.storage.encryptStringAsync(key)
+    // The whole save takes its turn, encryption included: a save that was asked first must not
+    // land after a later clear or save just because the keychain answered it slower.
     await this.exclusive(async () => {
-      await this.store(encrypted)
+      if (!(await this.checkAvailable())) throw new SecretsUnavailableError()
+      await this.store(await this.storage.encryptStringAsync(key))
       this.generation++
       this.pending = null
       this.cached = key

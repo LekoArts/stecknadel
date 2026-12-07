@@ -252,6 +252,74 @@ describe('Secrets', () => {
     })
   })
 
+  describe('saves and clears land in the order they were asked', () => {
+    /** Storage whose next encryption waits until `release`. */
+    const slowEncrypt = () => {
+      let release = (): void => {}
+      const gate = new Promise<void>((r) => {
+        release = r
+      })
+      const base = fakeStorage()
+      let first = true
+      const storage: SafeStorageLike = {
+        ...base,
+        encryptStringAsync: async (plain) => {
+          if (first) {
+            first = false
+            await gate
+          }
+          return base.encryptStringAsync(plain)
+        },
+      }
+      return { storage, release: () => release() }
+    }
+
+    it('a clear after a slow save leaves no key', async () => {
+      const file = join(dir, 'secrets.bin')
+      const { storage, release } = slowEncrypt()
+      const secrets = new Secrets(file, storage)
+      const save = secrets.setKey(KEY)
+      const clear = secrets.clearKey()
+      release()
+      await Promise.all([save, clear])
+      expect(await secrets.getKey()).toBeNull()
+      expect(await secrets.hasKey()).toBe(false)
+    })
+
+    it('a second save wins over a slower first one', async () => {
+      const file = join(dir, 'secrets.bin')
+      const { storage, release } = slowEncrypt()
+      const secrets = new Secrets(file, storage)
+      const first = secrets.setKey('first-key')
+      const second = secrets.setKey('second-key')
+      release()
+      await Promise.all([first, second])
+      expect(await secrets.getKey()).toBe('second-key')
+      expect(await new Secrets(file, fakeStorage()).getKey()).toBe('second-key')
+    })
+
+    it('keeps working after a save fails', async () => {
+      const file = join(dir, 'secrets.bin')
+      let fail = true
+      const base = fakeStorage()
+      const secrets = new Secrets(file, {
+        ...base,
+        encryptStringAsync: async (plain) => {
+          if (fail) {
+            fail = false
+            throw new Error('keychain locked')
+          }
+          return base.encryptStringAsync(plain)
+        },
+      })
+      await expect(secrets.setKey(KEY)).rejects.toThrow('keychain locked')
+      await secrets.setKey(KEY)
+      expect(await new Secrets(file, fakeStorage()).getKey()).toBe(KEY)
+      await secrets.clearKey()
+      expect(await secrets.hasKey()).toBe(false)
+    })
+  })
+
   it('returns the newest key after a replace and none after a clear', async () => {
     const file = join(dir, 'secrets.bin')
     const secrets = new Secrets(file, fakeStorage())
