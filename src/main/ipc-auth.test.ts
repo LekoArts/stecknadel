@@ -62,9 +62,12 @@ beforeAll(async () => {
       updates: { state: () => ({ kind: 'none' }), install: () => {} },
       settings: new SettingsStore(join(dir, 'userData/settings.json')),
       secrets: new Secrets(join(dir, 'userData/secrets.bin'), {
-        isEncryptionAvailable: () => true,
-        encryptString: (plain) => Buffer.from(plain.split('').reverse().join('')),
-        decryptString: (enc) => enc.toString().split('').reverse().join(''),
+        isAsyncEncryptionAvailable: async () => true,
+        encryptStringAsync: async (plain) => Buffer.from(plain.split('').reverse().join('')),
+        decryptStringAsync: async (enc) => ({
+          result: enc.toString().split('').reverse().join(''),
+          shouldReEncrypt: false,
+        }),
       }),
       preview: new PreviewEngine(et),
       tracks: { current: null },

@@ -1,4 +1,4 @@
-import { mkdtemp, readFile, rm, stat } from 'node:fs/promises'
+import { mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -6,14 +6,22 @@ import { type SafeStorageLike, Secrets, SecretsUnavailableError, testSafeStorage
 
 const KEY = 'dawarich-secret-key'
 
+const encrypt = (plain: string, prefix = 'enc:'): Buffer =>
+  Buffer.from(`${prefix}${Buffer.from(plain).toString('base64')}`)
+const decrypt = (encrypted: Buffer): string => {
+  const s = encrypted.toString()
+  const prefix = /^(enc|old):/.exec(s)
+  if (!prefix) throw new Error('bad ciphertext')
+  return Buffer.from(s.slice(4), 'base64').toString()
+}
+
 const fakeStorage = (available = true): SafeStorageLike => ({
-  isEncryptionAvailable: () => available,
-  encryptString: (plain) => Buffer.from(`enc:${Buffer.from(plain).toString('base64')}`),
-  decryptString: (encrypted) => {
-    const s = encrypted.toString()
-    if (!s.startsWith('enc:')) throw new Error('bad ciphertext')
-    return Buffer.from(s.slice(4), 'base64').toString()
-  },
+  isAsyncEncryptionAvailable: async () => available,
+  encryptStringAsync: async (plain) => encrypt(plain),
+  decryptStringAsync: async (encrypted) => ({
+    result: decrypt(encrypted),
+    shouldReEncrypt: encrypted.toString().startsWith('old:'),
+  }),
 })
 
 let dir: string
@@ -45,8 +53,10 @@ describe('Secrets', () => {
 
   it('refuses to save when the OS offers no secure storage', async () => {
     const secrets = new Secrets(join(dir, 'secrets.bin'), fakeStorage(false))
-    expect(secrets.available()).toBe(false)
+    // Unknown until the keychain is asked, which only saving or using the key does.
+    expect(secrets.available()).toBe(true)
     await expect(secrets.setKey(KEY)).rejects.toThrow(SecretsUnavailableError)
+    expect(secrets.available()).toBe(false)
     await expect(stat(join(dir, 'secrets.bin'))).rejects.toThrow()
     expect(await secrets.getKey()).toBeNull()
   })
@@ -56,7 +66,7 @@ describe('Secrets', () => {
     await new Secrets(file, fakeStorage()).setKey(KEY)
     const other = new Secrets(file, {
       ...fakeStorage(),
-      decryptString: () => {
+      decryptStringAsync: async () => {
         throw new Error('wrong keychain')
       },
     })
@@ -70,9 +80,9 @@ describe('Secrets', () => {
     const decrypts: Buffer[] = []
     const storage: SafeStorageLike = {
       ...fakeStorage(),
-      decryptString: (encrypted) => {
+      decryptStringAsync: (encrypted) => {
         decrypts.push(encrypted)
-        return fakeStorage().decryptString(encrypted)
+        return fakeStorage().decryptStringAsync(encrypted)
       },
     }
     await new Secrets(file, fakeStorage()).setKey(KEY)
@@ -89,9 +99,9 @@ describe('Secrets', () => {
     let decrypts = 0
     const storage: SafeStorageLike = {
       ...fakeStorage(),
-      decryptString: (encrypted) => {
+      decryptStringAsync: (encrypted) => {
         decrypts++
-        return fakeStorage().decryptString(encrypted)
+        return fakeStorage().decryptStringAsync(encrypted)
       },
     }
     await new Secrets(file, fakeStorage()).setKey(KEY)
@@ -111,15 +121,41 @@ describe('Secrets', () => {
     let secrets: Secrets
     secrets = new Secrets(file, {
       ...base,
-      decryptString: (encrypted) => {
+      decryptStringAsync: (encrypted) => {
         // Clearing the key while the keychain dialog is open must win over the read.
         void secrets.clearKey()
-        return base.decryptString(encrypted)
+        return base.decryptStringAsync(encrypted)
       },
     })
     expect(await secrets.getKey()).toBeNull()
     expect(await secrets.getKey()).toBeNull()
     expect(await secrets.hasKey()).toBe(false)
+  })
+
+  it('never asks the keychain until the key is saved or used', async () => {
+    const file = join(dir, 'secrets.bin')
+    await new Secrets(file, fakeStorage()).setKey(KEY)
+    let asked = 0
+    const secrets = new Secrets(file, {
+      ...fakeStorage(),
+      isAsyncEncryptionAvailable: async () => {
+        asked++
+        return true
+      },
+    })
+    expect(secrets.available()).toBe(true)
+    expect(await secrets.hasKey()).toBe(true)
+    expect(asked).toBe(0)
+    expect(await secrets.getKey()).toBe(KEY)
+    expect(asked).toBe(1)
+  })
+
+  it('stores the key again when the OS rotated its encryption key', async () => {
+    const file = join(dir, 'secrets.bin')
+    await writeFile(file, encrypt(KEY, 'old:'))
+    const secrets = new Secrets(file, fakeStorage())
+    expect(await secrets.getKey()).toBe(KEY)
+    expect((await readFile(file)).toString()).toBe(encrypt(KEY).toString())
   })
 
   it('returns the newest key after a replace and none after a clear', async () => {

@@ -3,9 +3,9 @@ import { dirname } from 'node:path'
 
 /** The subset of Electron's `safeStorage` used here (injected so it can be mocked). */
 export interface SafeStorageLike {
-  isEncryptionAvailable(): boolean
-  encryptString(plain: string): Buffer
-  decryptString(encrypted: Buffer): string
+  isAsyncEncryptionAvailable(): Promise<boolean>
+  encryptStringAsync(plain: string): Promise<Buffer>
+  decryptStringAsync(encrypted: Buffer): Promise<{ result: string; shouldReEncrypt: boolean }>
 }
 
 /**
@@ -14,9 +14,12 @@ export interface SafeStorageLike {
  * keychain would pop a login-password dialog on each run. Tests only need a round-trip.
  */
 export const testSafeStorage: SafeStorageLike = {
-  isEncryptionAvailable: () => true,
-  encryptString: (plain) => Buffer.from(plain, 'utf8'),
-  decryptString: (encrypted) => encrypted.toString('utf8'),
+  isAsyncEncryptionAvailable: async () => true,
+  encryptStringAsync: async (plain) => Buffer.from(plain, 'utf8'),
+  decryptStringAsync: async (encrypted) => ({
+    result: encrypted.toString('utf8'),
+    shouldReEncrypt: false,
+  }),
 }
 
 export class SecretsUnavailableError extends Error {
@@ -38,23 +41,30 @@ export class Secrets {
   private pending: Promise<string | null> | null = null
   /** Bumped by `setKey` and `clearKey`, so a read that was already running can't cache a stale key. */
   private generation = 0
+  /**
+   * What the keychain said the last time it was asked. Asking starts the keychain, which can
+   * prompt on macOS, so it is only learned when a key is saved or used, never at startup.
+   */
+  private availability: boolean | null = null
 
   constructor(
     private readonly file: string,
     private readonly storage: SafeStorageLike,
   ) {}
 
+  /** Whether secure storage works, as far as is known: assumed so until the keychain says no. */
   available(): boolean {
-    return this.storage.isEncryptionAvailable()
+    return this.availability ?? true
+  }
+
+  private async checkAvailable(): Promise<boolean> {
+    this.availability = await this.storage.isAsyncEncryptionAvailable()
+    return this.availability
   }
 
   async setKey(key: string): Promise<void> {
-    if (!this.storage.isEncryptionAvailable()) throw new SecretsUnavailableError()
-    const encrypted = this.storage.encryptString(key)
-    await mkdir(dirname(this.file), { recursive: true })
-    const tmp = `${this.file}.tmp`
-    await writeFile(tmp, encrypted, { mode: 0o600 })
-    await rename(tmp, this.file)
+    if (!(await this.checkAvailable())) throw new SecretsUnavailableError()
+    await this.store(await this.storage.encryptStringAsync(key))
     this.generation++
     this.pending = null
     this.cached = key
@@ -74,19 +84,37 @@ export class Secrets {
     return this.cached
   }
 
+  private async store(encrypted: Buffer): Promise<void> {
+    await mkdir(dirname(this.file), { recursive: true })
+    const tmp = `${this.file}.tmp`
+    await writeFile(tmp, encrypted, { mode: 0o600 })
+    await rename(tmp, this.file)
+  }
+
   private async decryptStored(): Promise<string | null> {
-    if (!this.storage.isEncryptionAvailable()) return null
+    if (!(await this.checkAvailable())) return null
     let encrypted: Buffer
     try {
       encrypted = await readFile(this.file)
     } catch {
       return null
     }
+    const generation = this.generation
+    let decrypted: { result: string; shouldReEncrypt: boolean }
     try {
-      return this.storage.decryptString(encrypted)
+      decrypted = await this.storage.decryptStringAsync(encrypted)
     } catch {
       return null // e.g. encrypted under another OS user or keychain, or the user denied access
     }
+    // The OS rotated its key: store the key again under the new one. Losing this race to a save
+    // or clear is fine, and a failed rewrite leaves the old file, which still decrypts.
+    if (decrypted.shouldReEncrypt && generation === this.generation) {
+      await this.storage
+        .encryptStringAsync(decrypted.result)
+        .then((fresh) => (generation === this.generation ? this.store(fresh) : undefined))
+        .catch(() => undefined)
+    }
+    return decrypted.result
   }
 
   /**
