@@ -1,8 +1,52 @@
 import { mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { type SafeStorageLike, Secrets, SecretsUnavailableError, testSafeStorage } from './secrets'
+
+/** Lets a test hold the next `rename` or `readFile` Secrets makes, to pin down an interleaving. */
+const held = vi.hoisted(() => ({
+  rename: null as null | (() => Promise<void>),
+  readFile: null as null | (() => Promise<void>),
+}))
+vi.mock('node:fs/promises', async (importOriginal) => {
+  const fs = await importOriginal<typeof import('node:fs/promises')>()
+  const once = async (name: 'rename' | 'readFile'): Promise<void> => {
+    const wait = held[name]
+    held[name] = null
+    await wait?.()
+  }
+  return {
+    ...fs,
+    rename: async (...args: Parameters<typeof fs.rename>) => {
+      await once('rename')
+      return fs.rename(...args)
+    },
+    // Held after reading: the caller has the bytes in hand but hasn't seen them yet.
+    readFile: (async (...args: Parameters<typeof fs.readFile>) => {
+      const bytes = await fs.readFile(...args)
+      await once('readFile')
+      return bytes
+    }) as typeof fs.readFile,
+  }
+})
+
+/** Holds the next call to `name` until `release`; `reached` resolves when it is waiting. */
+const hold = (name: 'rename' | 'readFile') => {
+  let release = (): void => {}
+  let arrived = (): void => {}
+  const reached = new Promise<void>((r) => {
+    arrived = r
+  })
+  const gate = new Promise<void>((r) => {
+    release = r
+  })
+  held[name] = async () => {
+    arrived()
+    await gate
+  }
+  return { reached, release: () => release() }
+}
 
 const KEY = 'dawarich-secret-key'
 
@@ -121,9 +165,9 @@ describe('Secrets', () => {
     let secrets: Secrets
     secrets = new Secrets(file, {
       ...base,
-      decryptStringAsync: (encrypted) => {
+      decryptStringAsync: async (encrypted) => {
         // Clearing the key while the keychain dialog is open must win over the read.
-        void secrets.clearKey()
+        await secrets.clearKey()
         return base.decryptStringAsync(encrypted)
       },
     })
@@ -156,6 +200,56 @@ describe('Secrets', () => {
     const secrets = new Secrets(file, fakeStorage())
     expect(await secrets.getKey()).toBe(KEY)
     expect((await readFile(file)).toString()).toBe(encrypt(KEY).toString())
+  })
+
+  describe('a rotated key racing a save or clear', () => {
+    afterEach(() => {
+      held.rename = null
+      held.readFile = null
+    })
+
+    it('does not bring a cleared key back', async () => {
+      const file = join(dir, 'secrets.bin')
+      await writeFile(file, encrypt(KEY, 'old:'))
+      const secrets = new Secrets(file, fakeStorage())
+      // The rewrite is about to put its file in place when the user clears the key.
+      const commit = hold('rename')
+      const read = secrets.getKey()
+      await commit.reached
+      const clear = secrets.clearKey()
+      commit.release()
+      await Promise.all([read, clear])
+      expect(await secrets.hasKey()).toBe(false)
+      expect(await new Secrets(file, fakeStorage()).getKey()).toBeNull()
+    })
+
+    it('does not overwrite a key saved meanwhile', async () => {
+      const file = join(dir, 'secrets.bin')
+      await writeFile(file, encrypt(KEY, 'old:'))
+      const secrets = new Secrets(file, fakeStorage())
+      const commit = hold('rename')
+      const read = secrets.getKey()
+      await commit.reached
+      const save = secrets.setKey('new-key')
+      commit.release()
+      await Promise.all([read, save])
+      expect(await secrets.getKey()).toBe('new-key')
+      expect(await new Secrets(file, fakeStorage()).getKey()).toBe('new-key')
+    })
+
+    it('ignores a rotation found in a file read before a save replaced it', async () => {
+      const file = join(dir, 'secrets.bin')
+      await writeFile(file, encrypt(KEY, 'old:'))
+      const secrets = new Secrets(file, fakeStorage())
+      // The read has the old bytes in hand; a save lands before it decrypts them.
+      const opened = hold('readFile')
+      const read = secrets.getKey()
+      await opened.reached
+      await secrets.setKey('new-key')
+      opened.release()
+      await read
+      expect(await new Secrets(file, fakeStorage()).getKey()).toBe('new-key')
+    })
   })
 
   it('returns the newest key after a replace and none after a clear', async () => {

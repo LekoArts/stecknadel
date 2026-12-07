@@ -46,6 +46,8 @@ export class Secrets {
    * prompt on macOS, so it is only learned when a key is saved or used, never at startup.
    */
   private availability: boolean | null = null
+  /** Saves, clears and re-encryptions of `secrets.bin`, one at a time and in the order asked. */
+  private disk: Promise<unknown> = Promise.resolve()
 
   constructor(
     private readonly file: string,
@@ -64,16 +66,19 @@ export class Secrets {
 
   async setKey(key: string): Promise<void> {
     if (!(await this.checkAvailable())) throw new SecretsUnavailableError()
-    await this.store(await this.storage.encryptStringAsync(key))
-    this.generation++
-    this.pending = null
-    this.cached = key
+    const encrypted = await this.storage.encryptStringAsync(key)
+    await this.exclusive(async () => {
+      await this.store(encrypted)
+      this.generation++
+      this.pending = null
+      this.cached = key
+    })
   }
 
   async getKey(): Promise<string | null> {
     if (this.cached !== null) return this.cached
     const generation = this.generation
-    this.pending ??= this.decryptStored().finally(() => {
+    this.pending ??= this.decryptStored(generation).finally(() => {
       // Only the read this generation started may clear the slot; a newer read owns it otherwise.
       if (generation === this.generation) this.pending = null
     })
@@ -84,6 +89,13 @@ export class Secrets {
     return this.cached
   }
 
+  private exclusive<T>(change: () => Promise<T>): Promise<T> {
+    const done = this.disk.then(change)
+    this.disk = done.catch(() => undefined)
+    return done
+  }
+
+  /** Only called inside `exclusive`, so no two writes share the temp file. */
   private async store(encrypted: Buffer): Promise<void> {
     await mkdir(dirname(this.file), { recursive: true })
     const tmp = `${this.file}.tmp`
@@ -91,7 +103,8 @@ export class Secrets {
     await rename(tmp, this.file)
   }
 
-  private async decryptStored(): Promise<string | null> {
+  /** `generation` is the one the read started under, before the file was opened. */
+  private async decryptStored(generation: number): Promise<string | null> {
     if (!(await this.checkAvailable())) return null
     let encrypted: Buffer
     try {
@@ -99,20 +112,22 @@ export class Secrets {
     } catch {
       return null
     }
-    const generation = this.generation
     let decrypted: { result: string; shouldReEncrypt: boolean }
     try {
       decrypted = await this.storage.decryptStringAsync(encrypted)
     } catch {
       return null // e.g. encrypted under another OS user or keychain, or the user denied access
     }
-    // The OS rotated its key: store the key again under the new one. Losing this race to a save
-    // or clear is fine, and a failed rewrite leaves the old file, which still decrypts.
+    // The OS rotated its key: store the key again under the new one. A save or clear since the
+    // read started wins (checked at the commit, inside the lock), and a failed rewrite leaves the
+    // old file, which still decrypts.
     if (decrypted.shouldReEncrypt && generation === this.generation) {
-      await this.storage
-        .encryptStringAsync(decrypted.result)
-        .then((fresh) => (generation === this.generation ? this.store(fresh) : undefined))
-        .catch(() => undefined)
+      try {
+        const fresh = await this.storage.encryptStringAsync(decrypted.result)
+        await this.exclusive(async () => {
+          if (generation === this.generation) await this.store(fresh)
+        })
+      } catch {}
     }
     return decrypted.result
   }
@@ -133,7 +148,7 @@ export class Secrets {
     // Bump before and after the removal: a read that started while the file was disappearing must
     // not outlive the deletion either.
     this.forget()
-    await rm(this.file, { force: true })
+    await this.exclusive(() => rm(this.file, { force: true }))
     this.forget()
   }
 
