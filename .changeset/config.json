@@ -1,12 +1,21 @@
 {
   "$schema": "https://unpkg.com/@changesets/config/schema.json",
-  "changelog": ["changesets-changelog-github-local", { "repo": "LekoArts/stecknadel" }],
+  "changelog": [
+    "changesets-changelog-github-local",
+    {
+      "repo": "LekoArts/stecknadel"
+    }
+  ],
   "commit": false,
   "fixed": [],
   "linked": [],
   "access": "restricted",
   "baseBranch": "main",
   "updateInternalDependencies": "patch",
-  "privatePackages": { "version": true, "tag": true },
-  "ignore": []
+  "privatePackages": {
+    "version": true,
+    "tag": true
+  },
+  "ignore": [],
+  "format": false
 }
