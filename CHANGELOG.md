@@ -1,5 +1,11 @@
 # stecknadel
 
+## 0.2.1
+
+### Patch Changes
+
+- On macOS, Stecknadel keeps its Local Network permission across updates. Before, an update could stop the app from reaching a Dawarich server on your home network without asking again. After this update, macOS may block it once more: open System Settings → Privacy & Security → Local Network, turn Stecknadel off and on again, then quit and reopen Stecknadel. ([`4f0a5da`](https://github.com/LekoArts/stecknadel/commit/4f0a5da328c3d460bb53c1aada0903ea064faddc))
+
 ## 0.2.0
 
 ### Minor Changes
