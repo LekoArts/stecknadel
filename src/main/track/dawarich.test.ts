@@ -131,7 +131,25 @@ describe('fetchDawarichTrack', () => {
     vi.spyOn(globalThis, 'fetch').mockRejectedValueOnce(unreachable)
     const platform = vi.spyOn(process, 'platform', 'get').mockReturnValue('darwin')
     try {
-      await expect(fetchDawarichTrack(base, KEY, range)).rejects.toThrow(/Local Network/)
+      await expect(fetchDawarichTrack(base, KEY, range)).rejects.toThrow(
+        /Local Network, turn Stecknadel off and on again, then quit and reopen/,
+      )
+    } finally {
+      platform.mockRestore()
+      vi.restoreAllMocks()
+    }
+  })
+
+  it('elsewhere, gives general advice for an unreachable host', async () => {
+    const unreachable = Object.assign(new TypeError('fetch failed'), {
+      cause: Object.assign(new Error('connect ENETUNREACH'), { code: 'ENETUNREACH' }),
+    })
+    vi.spyOn(globalThis, 'fetch').mockRejectedValueOnce(unreachable)
+    const platform = vi.spyOn(process, 'platform', 'get').mockReturnValue('win32')
+    try {
+      const error = fetchDawarichTrack(base, KEY, range)
+      await expect(error).rejects.toThrow(/check the address/)
+      await expect(error).rejects.not.toThrow(/Local Network/)
     } finally {
       platform.mockRestore()
       vi.restoreAllMocks()

@@ -79,7 +79,7 @@ function networkMessage(error: unknown): string {
   if (code === 'ECONNREFUSED') return 'The server refused the connection — is Dawarich running?'
   // macOS's Local Network privacy blocks an app's connections to local addresses this way.
   if (process.platform === 'darwin' && (code === 'EHOSTUNREACH' || code === 'ENETUNREACH')) {
-    return 'Couldn’t reach the server. If it’s on your local network, allow Stecknadel in System Settings → Privacy & Security → Local Network'
+    return 'Couldn’t reach the server — check the address and your network. If the server is on your local network, open System Settings → Privacy & Security → Local Network, turn Stecknadel off and on again, then quit and reopen Stecknadel.'
   }
   return 'Couldn’t reach the server — check the address and your internet connection'
 }
