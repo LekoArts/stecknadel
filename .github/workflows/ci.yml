@@ -29,19 +29,12 @@ jobs:
         run: pnpm test
 
   e2e:
-    # The 5,000-photo benchmarks take as long as everything else together: their own job runs
-    # them alongside the rest, on macOS only.
-    name: ${{ matrix.suite == 'perf' && 'Perf' || 'E2E' }} (${{ matrix.os }})
+    name: E2E (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
         os: [macos-latest, windows-latest]
-        suite: [e2e, perf]
-        # One platform is enough to catch a regression; Windows runners take twice as long.
-        exclude:
-          - os: windows-latest
-            suite: perf
     defaults:
       run:
         shell: bash
@@ -59,7 +52,6 @@ jobs:
             pnpm exec electron-builder --win --x64 --dir --publish never
           fi
       - name: Packaged smoke (bundled ExifTool)
-        if: matrix.suite == 'e2e'
         run: |
           if [ "$RUNNER_OS" = "macOS" ]; then
             APP="dist/mac-arm64/Stecknadel.app/Contents/MacOS/Stecknadel"
@@ -71,22 +63,27 @@ jobs:
           grep STECKNADEL_SMOKE smoke.log || { cat smoke.log; exit 1; }
           grep -q "^STECKNADEL_SMOKE ok " smoke.log
       - name: Native ExifTool tests
-        if: matrix.suite == 'e2e'
         run: pnpm test:native
       - name: Playwright (packaged app)
-        run: |
-          if [ "${{ matrix.suite }}" = "perf" ]; then
-            # macos-latest has 3 vCPUs (2 ExifTool processes): 5.7 s here vs 0.8 s on a 12-core Mac.
-            STECKNADEL_PERF_SHARED_RUNNER=1 pnpm exec playwright test --project=packaged-dir --grep @perf
-          else
-            pnpm exec playwright test --project=packaged-dir --grep-invert @perf
-          fi
+        run: pnpm exec playwright test --project=packaged-dir --grep-invert @perf
+      # The 5,000-photo benchmarks, on macOS only: one platform is enough to catch a regression, and
+      # Windows runners take twice as long. They share this job rather than having their own, so CI
+      # waits for one free macOS runner instead of two. They run even if the tests above failed.
+      - name: Playwright perf (packaged app)
+        if: ${{ !cancelled() && runner.os == 'macOS' }}
+        env:
+          # macos-latest has 3 vCPUs (2 ExifTool processes): 5.7 s here vs 0.8 s on a 12-core Mac.
+          STECKNADEL_PERF_SHARED_RUNNER: "1"
+          PLAYWRIGHT_HTML_OUTPUT_DIR: playwright-report-perf
+        run: pnpm exec playwright test --project=packaged-dir --grep @perf --output test-results-perf
       - name: Upload Playwright report
         if: failure()
         uses: actions/upload-artifact@v7
         with:
-          name: playwright-${{ matrix.suite }}-${{ matrix.os }}
+          name: playwright-${{ matrix.os }}
           path: |
             playwright-report/
             test-results/
+            playwright-report-perf/
+            test-results-perf/
           retention-days: 7
