@@ -3,21 +3,25 @@
 // electron-builder ships Electron's prebuilt executables, so Stecknadel's main binary has the same
 // LC_UUID as every other app on this Electron release. macOS's Local Network privacy identifies a
 // program partly by that UUID, so it can apply another Electron app's decision to Stecknadel and
-// never ask: connections to a Dawarich server at home then fail with EHOSTUNREACH. Runs before
+// never ask: connections to a Dawarich server at home then fail with EHOSTUNREACH. The new UUID
+// depends only on the app id and the executable's name, never on Electron's: macOS keeps the
+// permission the user gave for a UUID, and an upgrade that changes it silently loses that
+// permission (it neither asks again nor connects). The cost: every release shares these UUIDs, so
+// they can't tell crash symbols of different releases apart. Runs before
 // signing. Each patched file is re-signed ad hoc on its own too, like Electron ships it, for the
 // builds electron-builder doesn't sign (pull requests, `-c.mac.identity=null`): an executable
 // with a broken signature still launches there, but macOS refuses it the keychain.
 import { execFile } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { readdir, readFile, writeFile } from 'node:fs/promises'
-import { join } from 'node:path'
+import { basename, join } from 'node:path'
 import { promisify } from 'node:util'
 
 const MH_MAGIC_64 = 0xfeedfacf
 const LC_UUID = 0x1b
 
-/** Replaces the LC_UUID of a thin 64-bit little-endian Mach-O with one derived from `salt`. */
-export function rewriteUuid(buffer, salt) {
+/** Replaces the LC_UUID of a thin 64-bit little-endian Mach-O with one derived from `name` alone. */
+export function rewriteUuid(buffer, name) {
   if (buffer.length < 32 || buffer.readUInt32LE(0) !== MH_MAGIC_64) {
     throw new Error('Not a thin 64-bit Mach-O file')
   }
@@ -28,7 +32,7 @@ export function rewriteUuid(buffer, salt) {
     const size = buffer.readUInt32LE(offset + 4)
     if (cmd === LC_UUID) {
       const old = Buffer.from(buffer.subarray(offset + 8, offset + 24))
-      const uuid = createHash('sha256').update(salt).update(old).digest().subarray(0, 16)
+      const uuid = createHash('sha256').update(name).digest().subarray(0, 16)
       uuid[6] = (uuid[6] & 0x0f) | 0x50 // RFC 4122 version 5 style, variant 1
       uuid[8] = (uuid[8] & 0x3f) | 0x80
       uuid.copy(buffer, offset + 8)
@@ -56,7 +60,7 @@ export default async function afterPack(context) {
   }
   for (const file of executables) {
     const buffer = await readFile(file)
-    rewriteUuid(buffer, appId)
+    rewriteUuid(buffer, `${appId}/${basename(file)}`)
     await writeFile(file, buffer)
     await promisify(execFile)('codesign', ['--force', '--sign', '-', file])
   }
