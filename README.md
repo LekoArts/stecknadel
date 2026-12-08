@@ -11,6 +11,8 @@ It works in four steps:
 
 Every position comes from ExifTool, the standard tool for photo metadata. The map shows exactly what ExifTool will write, before anything is written.
 
+https://github.com/user-attachments/assets/1023cd71-accd-4c5e-b0a1-1df18a8e839e
+
 ## Contents
 
 - [What you need](#what-you-need)
