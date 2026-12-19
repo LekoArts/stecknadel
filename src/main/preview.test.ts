@@ -158,7 +158,7 @@ describe('ExifTool preview against stubs', () => {
     const expected = new Map(
       stdout
         .trim()
-        .split('\n')
+        .split(/\r?\n/)
         .map((line) => {
           const [name, lat, lon, alt, ref] = line.split('\t')
           if (lat === '-') return [name, null]
