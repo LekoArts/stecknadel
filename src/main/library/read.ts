@@ -1,6 +1,10 @@
+import { resolve } from 'node:path'
 import type { CameraTags } from '@shared/cameras/identity'
 import type { PhotoGps, SidecarTags } from '@shared/library'
-import type { ExifTool } from 'exiftool-vendored'
+import { type ExifTool, ExifToolTask } from 'exiftool-vendored'
+import { unwrapInvalidUtf8Tags } from 'exiftool-vendored/dist/InvalidUtf8Bytes'
+import { ReadRawTask } from 'exiftool-vendored/dist/ReadRawTask'
+import { normPath } from '../tags'
 
 export const LIBRARY_TAGS = [
   'Make',
@@ -72,41 +76,91 @@ function gpsOf(raw: Record<string, unknown>): PhotoGps | null {
   return { latitude, longitude, altitude }
 }
 
-/** Reads the library tags of one file. `-n` keeps GPS numeric and signed. */
+/** Clean output only: any error or warning on stderr returns null. */
+class ReadManyTask extends ExifToolTask<Record<string, unknown>[] | null> {
+  protected parse(data: string, error?: Error): Record<string, unknown>[] | null {
+    if (error || this.errors.length > 0 || this.warnings.length > 0) return null
+    return JSON.parse(data) as Record<string, unknown>[]
+  }
+}
+
+const NOT_CLEAN = ['Error', 'Warning', 'ExifTool:Error', 'ExifTool:Warning']
+
+/**
+ * `readRaw` of many files in one ExifTool command, with the exact arguments `readRaw` sends for
+ * one file, so each value is the same. A file is left out of the map when its read had any error
+ * or warning: reading it alone gives `readRaw`'s own result for it.
+ */
+async function readRawMany(
+  et: ExifTool,
+  files: string[],
+  readArgs: string[],
+): Promise<Map<string, Record<string, unknown>>> {
+  const out = new Map<string, Record<string, unknown>>()
+  const opts = {
+    readArgs,
+    ignoreMinorErrors: et.options.ignoreMinorErrors,
+    useMWG: et.options.useMWG,
+  }
+  // The last argument is the file.
+  const args = ReadRawTask.for(files[0], opts).args.slice(0, -1)
+  try {
+    const entries = await et.enqueueTask(
+      () => new ReadManyTask([...args, ...files.map((f) => resolve(f))], opts),
+      false,
+    )
+    for (const entry of entries ?? []) {
+      const { tags } = unwrapInvalidUtf8Tags(entry)
+      if (typeof tags.SourceFile !== 'string' || NOT_CLEAN.some((k) => k in tags)) continue
+      out.set(normPath(tags.SourceFile), tags)
+    }
+  } catch {
+    // Every file of the batch is read alone.
+  }
+  return out
+}
+
+/** Files per ExifTool command: a fixed cost per command dwarfs the cost per file. */
+const BATCH = 50
+
+/**
+ * Reads each file through the process pool, batched, spread over every process. Each result is
+ * what `readOne` returns for the file: a batched read that wasn't clean is redone by `readOne`.
+ */
+async function readEach<T>(
+  et: ExifTool,
+  files: string[],
+  readArgs: string[],
+  ofRaw: (raw: Record<string, unknown>) => T,
+  readOne: (file: string) => Promise<T>,
+  onEach?: () => void,
+): Promise<T[]> {
+  const size = Math.max(1, Math.min(BATCH, Math.ceil(files.length / et.options.maxProcs)))
+  const chunks: string[][] = []
+  for (let i = 0; i < files.length; i += size) chunks.push(files.slice(i, i + size))
+  const results = await Promise.all(
+    chunks.map(async (chunk) => {
+      const raws = await readRawMany(et, chunk, readArgs)
+      return Promise.all(
+        chunk.map(async (file) => {
+          const raw = raws.get(normPath(resolve(file)))
+          const result = raw ? ofRaw(raw) : await readOne(file)
+          onEach?.()
+          return result
+        }),
+      )
+    }),
+  )
+  return results.flat()
+}
+
+/** `-n` keeps GPS numeric and signed. */
+const PHOTO_READ_ARGS = ['-fast', '-n', ...LIBRARY_TAGS.map((tag) => `-${tag}`)]
+
+/** Reads the library tags of one file. */
 export async function readPhotoTags(et: ExifTool, file: string): Promise<PhotoTags> {
   try {
-    const raw: Record<string, unknown> = await et.readRaw(file, {
-      readArgs: ['-fast', '-n', ...LIBRARY_TAGS.map((tag) => `-${tag}`)],
-    })
-    const offset = typeof raw.OffsetTimeOriginal === 'string' ? raw.OffsetTimeOriginal.trim() : ''
-    const subSec = raw.SubSecTimeOriginal
-    const errors = Array.isArray(raw.errors) ? raw.errors.filter(Boolean).map(String) : []
-    if (typeof raw.Error === 'string') errors.unshift(raw.Error)
-    const fileType = typeof raw.FileType === 'string' ? raw.FileType : null
-    if (!fileType || !PHOTO_FILE_TYPES.has(fileType)) {
-      errors.unshift(
-        fileType ? `Not a photo (contents look like ${fileType})` : 'Unrecognised file contents',
-      )
-    }
-    return {
-      camera: {
-        Make: raw.Make,
-        Model: raw.Model,
-        LensModel: raw.LensModel,
-        Software: raw.Software,
-        SerialNumber: raw.SerialNumber,
-        InternalSerialNumber: raw.InternalSerialNumber,
-        BodySerialNumber: raw.BodySerialNumber,
-        CameraSerialNumber: raw.CameraSerialNumber,
-      },
-      captureTime: wallTime(raw.DateTimeOriginal) ?? wallTime(raw.CreateDate),
-      subSec: subSec === undefined || subSec === null || subSec === '' ? null : String(subSec),
-      offsetTimeOriginal: OFFSET.test(offset) ? offset : null,
-      gps: gpsOf(raw),
-      imageSize: typeof raw.ImageSize === 'string' ? raw.ImageSize : null,
-      orientation: finite(raw.Orientation) ?? 1,
-      error: errors[0] ?? null,
-    }
+    return photoTagsOf(await et.readRaw(file, { readArgs: PHOTO_READ_ARGS }))
   } catch (error) {
     return {
       camera: {},
@@ -121,45 +175,85 @@ export async function readPhotoTags(et: ExifTool, file: string): Promise<PhotoTa
   }
 }
 
-/**
- * Reads all files through the ExifTool process pool (exiftool-vendored queues the tasks over
- * `maxProcs` processes). `onProgress` is called after every file.
- */
-export async function readAll(
+function photoTagsOf(raw: Record<string, unknown>): PhotoTags {
+  const offset = typeof raw.OffsetTimeOriginal === 'string' ? raw.OffsetTimeOriginal.trim() : ''
+  const subSec = raw.SubSecTimeOriginal
+  const errors = Array.isArray(raw.errors) ? raw.errors.filter(Boolean).map(String) : []
+  if (typeof raw.Error === 'string') errors.unshift(raw.Error)
+  const fileType = typeof raw.FileType === 'string' ? raw.FileType : null
+  if (!fileType || !PHOTO_FILE_TYPES.has(fileType)) {
+    errors.unshift(
+      fileType ? `Not a photo (contents look like ${fileType})` : 'Unrecognised file contents',
+    )
+  }
+  return {
+    camera: {
+      Make: raw.Make,
+      Model: raw.Model,
+      LensModel: raw.LensModel,
+      Software: raw.Software,
+      SerialNumber: raw.SerialNumber,
+      InternalSerialNumber: raw.InternalSerialNumber,
+      BodySerialNumber: raw.BodySerialNumber,
+      CameraSerialNumber: raw.CameraSerialNumber,
+    },
+    captureTime: wallTime(raw.DateTimeOriginal) ?? wallTime(raw.CreateDate),
+    subSec: subSec === undefined || subSec === null || subSec === '' ? null : String(subSec),
+    offsetTimeOriginal: OFFSET.test(offset) ? offset : null,
+    gps: gpsOf(raw),
+    imageSize: typeof raw.ImageSize === 'string' ? raw.ImageSize : null,
+    orientation: finite(raw.Orientation) ?? 1,
+    error: errors[0] ?? null,
+  }
+}
+
+/** Reads all files through the ExifTool process pool. `onProgress` is called after every file. */
+export function readAll(
   et: ExifTool,
   files: string[],
   onProgress?: (done: number, total: number) => void,
 ): Promise<PhotoTags[]> {
   let done = 0
-  return Promise.all(
-    files.map(async (file) => {
-      const tags = await readPhotoTags(et, file)
+  return readEach(
+    et,
+    files,
+    PHOTO_READ_ARGS,
+    photoTagsOf,
+    (f) => readPhotoTags(et, f),
+    () => {
       done += 1
       onProgress?.(done, files.length)
-      return tags
-    }),
+    },
   )
+}
+
+const SIDECAR_READ_ARGS = [
+  '-n',
+  '-XMP-exif:GPSLatitude',
+  '-XMP-exif:GPSLongitude',
+  '-XMP-exif:GPSAltitude',
+  '-XMP-exif:GPSAltitudeRef',
+  '-XMP-exif:DateTimeOriginal',
+]
+
+function sidecarTagsOf(raw: Record<string, unknown>): SidecarTags {
+  const dto = raw.DateTimeOriginal
+  return {
+    gps: gpsOf(raw),
+    dateTimeOriginal: typeof dto === 'string' ? dto : dto === undefined ? null : String(dto),
+  }
 }
 
 /** GPS and `DateTimeOriginal` of an existing `.xmp` sidecar; null when it can't be read. */
 export async function readSidecarTags(et: ExifTool, file: string): Promise<SidecarTags | null> {
   try {
-    const raw: Record<string, unknown> = await et.readRaw(file, {
-      readArgs: [
-        '-n',
-        '-XMP-exif:GPSLatitude',
-        '-XMP-exif:GPSLongitude',
-        '-XMP-exif:GPSAltitude',
-        '-XMP-exif:GPSAltitudeRef',
-        '-XMP-exif:DateTimeOriginal',
-      ],
-    })
-    const dto = raw.DateTimeOriginal
-    return {
-      gps: gpsOf(raw),
-      dateTimeOriginal: typeof dto === 'string' ? dto : dto === undefined ? null : String(dto),
-    }
+    return sidecarTagsOf(await et.readRaw(file, { readArgs: SIDECAR_READ_ARGS }))
   } catch {
     return null
   }
+}
+
+/** `readSidecarTags` of every file, through the process pool. */
+export function readAllSidecars(et: ExifTool, files: string[]): Promise<(SidecarTags | null)[]> {
+  return readEach(et, files, SIDECAR_READ_ARGS, sidecarTagsOf, (f) => readSidecarTags(et, f))
 }

@@ -10,7 +10,7 @@ import type {
   PhotoSummary,
 } from '@shared/library'
 import type { ExifTool } from 'exiftool-vendored'
-import { type PhotoTags, readAll, readSidecarTags } from './read'
+import { type PhotoTags, readAll, readAllSidecars } from './read'
 import { type ScannedPhoto, scanFolder } from './scan'
 
 /** Size and modification time, to tell whether a file changed since it was read. */
@@ -88,8 +88,11 @@ export class Library {
       },
     )
     if (generation !== this.generation) return null
-    const sidecars = await Promise.all(
-      files.map((f) => (f.sidecarPath ? readSidecarTags(this.et, f.sidecarPath) : null)),
+    const sidecarPaths = files.flatMap((f) => (f.sidecarPath ? [f.sidecarPath] : []))
+    const read = await readAllSidecars(this.et, sidecarPaths)
+    const sidecarTags = new Map(sidecarPaths.map((path, i) => [path, read[i]]))
+    const sidecars = files.map((f) =>
+      f.sidecarPath ? (sidecarTags.get(f.sidecarPath) ?? null) : null,
     )
     if (generation !== this.generation) return null
 
