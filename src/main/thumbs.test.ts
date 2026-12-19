@@ -1,9 +1,10 @@
-import { mkdir, mkdtemp, readdir, readFile, rm } from 'node:fs/promises'
+import { copyFile, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { ExifTool } from 'exiftool-vendored'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { type ImageOps, jpegSize, rotationFor, ThumbnailCache } from './thumbs'
+import { runRaw } from './exiftool-raw'
+import { embeddedJpeg, type ImageOps, jpegSize, rotationFor, ThumbnailCache } from './thumbs'
 
 const fixtures = join(__dirname, '../../test/fixtures')
 let et: ExifTool
@@ -107,6 +108,50 @@ describe('ThumbnailCache', () => {
   it('writes only JPEGs and metadata into the cache dir', async () => {
     const files = await readdir(dir)
     expect(files.every((f) => /^[0-9a-f]{40}\.(jpg|json)$/.test(f))).toBe(true)
+  })
+})
+
+describe('embeddedJpeg', () => {
+  /** One `extractBinaryTagToBuffer` command per tag, in order: the choice embeddedJpeg must keep. */
+  async function onePerTag(file: string): Promise<Buffer | null> {
+    let small: Buffer | null = null
+    for (const tag of ['ThumbnailImage', 'PreviewImage', 'JpgFromRaw']) {
+      const buf = await et.extractBinaryTagToBuffer(tag, file).catch(() => null)
+      const size = buf && jpegSize(buf)
+      if (!buf || !size || size.width < 64) continue
+      if (Math.max(size.width, size.height) >= 256) return buf
+      small ??= buf
+    }
+    return small
+  }
+
+  it('picks the same image as extracting one tag at a time', async () => {
+    const own = await mkdtemp(join(tmpdir(), 'steck-thumbs-'))
+    // A JPEG whose only embedded image is a 160 px thumbnail, as most cameras write.
+    const small = join(own, 'small.jpg')
+    await writeFile(
+      small,
+      await et.extractBinaryTagToBuffer(
+        'ThumbnailImage',
+        join(fixtures, 'cache/Fujifilm-X-T4.RAF'),
+      ),
+    )
+    const withThumb = join(own, 'with-thumb.jpg')
+    await copyFile(join(fixtures, 'generated/smoke.jpg'), withThumb)
+    await runRaw(et, ['-overwrite_original', `-ThumbnailImage<=${small}`, withThumb])
+    const broken = join(own, 'broken.jpg')
+    await writeFile(broken, 'not a jpeg')
+    const files = [
+      ...[...withEmbedded, ...withoutEmbedded].map((n) => join(fixtures, 'cache', n)),
+      join(fixtures, 'generated/smoke.jpg'),
+      withThumb,
+      broken,
+      join(own, 'missing.jpg'),
+    ]
+    expect(jpegSize((await embeddedJpeg(et, withThumb)) as Buffer)?.width).toBe(160)
+    for (const file of files)
+      expect(await embeddedJpeg(et, file), file).toEqual(await onePerTag(file))
+    await rm(own, { recursive: true, force: true })
   })
 })
 

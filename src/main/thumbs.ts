@@ -2,13 +2,12 @@ import { createHash } from 'node:crypto'
 import { mkdir, readFile, rename, stat, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { ThumbnailResult } from '@shared/library'
-import type { ExifTool } from 'exiftool-vendored'
+import { type ExifTool, ExifToolTask } from 'exiftool-vendored'
+import { BinaryToBufferTask } from 'exiftool-vendored/dist/BinaryToBufferTask'
 
 export const THUMB_SIZE = 256
 export const THUMB_ID_PATTERN = /^[0-9a-f]{40}$/
 export const THUMB_SCHEME = 'stecknadel-thumb'
-
-const EMBEDDED_TAGS = ['ThumbnailImage', 'PreviewImage', 'JpgFromRaw'] as const
 
 /** Image operations main provides via Electron's `nativeImage` (injected so the chain is testable). */
 export interface ImageOps {
@@ -53,20 +52,61 @@ export function rotationFor(orientation: number): ThumbnailResult['rotate'] {
   }
 }
 
+/** `-json -b` of one or more tags of one file, as `extractBinaryTagToBuffer` sends it for one. */
+class BinaryTagsTask extends ExifToolTask<Record<string, unknown> | null> {
+  protected parse(data: string): Record<string, unknown> | null {
+    try {
+      const [obj] = JSON.parse(data) as Record<string, unknown>[]
+      return obj ?? null
+    } catch {
+      return null
+    }
+  }
+}
+
+function decodeTag(obj: Record<string, unknown> | null, tag: string): Buffer | null {
+  if (!obj) return null
+  const key = tag in obj ? tag : Object.keys(obj).find((k) => k.toLowerCase() === tag.toLowerCase())
+  const value = key === undefined ? undefined : obj[key]
+  return typeof value === 'string' && value.startsWith('base64:')
+    ? Buffer.from(value.slice('base64:'.length), 'base64')
+    : null
+}
+
+/**
+ * The embedded JPEGs of `tags`, in one ExifTool command (each costs a fixed ~2.5 ms in
+ * exiftool-vendored); null for a tag the file doesn't have or ExifTool couldn't extract.
+ */
+async function extractTags(
+  et: ExifTool,
+  tags: readonly string[],
+  file: string,
+): Promise<(Buffer | null)[]> {
+  const opts = { ignoreMinorErrors: et.options.ignoreMinorErrors, useMWG: et.options.useMWG }
+  const args = BinaryToBufferTask.for(tags[0], file, opts).args
+  // `-<tag>` sits right before the file, the last argument.
+  args.splice(-1, 0, ...tags.slice(1).map((t) => `-${t}`))
+  const obj = await et.enqueueTask(() => new BinaryTagsTask(args, opts)).catch(() => null)
+  return tags.map((t) => decodeTag(obj, t))
+}
+
 /**
  * First usable embedded JPEG: ThumbnailImage → PreviewImage → JpgFromRaw. Tiny embedded thumbnails
  * (long side < 256 px, e.g. the 160 px ones in Fujifilm/Canon/Sony RAWs) are skipped in favour of a
  * larger preview so tiles stay sharp on HiDPI screens, but used if nothing larger exists.
+ * JpgFromRaw can be a full-size image, so it is only extracted when the other two don't do.
  */
 export async function embeddedJpeg(et: ExifTool, file: string): Promise<Buffer | null> {
   let small: Buffer | null = null
-  for (const tag of EMBEDDED_TAGS) {
-    let buf: Buffer
-    try {
-      buf = await et.extractBinaryTagToBuffer(tag, file)
-    } catch {
-      continue
-    }
+  const [thumbnail, preview] = await extractTags(et, ['ThumbnailImage', 'PreviewImage'], file)
+  const candidates = [
+    () => thumbnail,
+    () => preview,
+    async () => (await extractTags(et, ['JpgFromRaw'], file))[0],
+  ]
+  for (const candidate of candidates) {
+    const buf = await candidate()
+    if (!buf) continue
     const size = jpegSize(buf)
     if (!size || size.width < 64) continue
     if (Math.max(size.width, size.height) >= THUMB_SIZE) return buf
