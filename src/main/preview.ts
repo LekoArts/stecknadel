@@ -67,13 +67,22 @@ export interface RawPosition {
   alt: string | null
 }
 
-const READ_FORMAT = [
-  '$filename',
-  '$XMP-exif:GPSLatitude',
-  '$XMP-exif:GPSLongitude',
-  '$XMP-exif:GPSAltitude',
-  '$XMP-exif:GPSAltitudeRef',
-].join('\t')
+/**
+ * One tab-separated line per file, `-` for a missing tag: the lines `-f -p` prints with the same
+ * tags, but about twice as fast. Not `-T`: its `-q` hides the `{ready}` that ends a command.
+ * Between the lines come `========` headers and a count, which have no tabs.
+ */
+const READ_ARGS = [
+  '-t',
+  '-S',
+  '-f',
+  '-n',
+  '-filename',
+  '-XMP-exif:GPSLatitude',
+  '-XMP-exif:GPSLongitude',
+  '-XMP-exif:GPSAltitude',
+  '-XMP-exif:GPSAltitudeRef',
+]
 
 /** Reads the XMP-exif GPS of the stubs back; files without a position map to null. */
 export async function readStubPositions(
@@ -82,7 +91,7 @@ export async function readStubPositions(
 ): Promise<Map<string, RawPosition | null>> {
   const out = new Map<string, RawPosition | null>()
   if (files.length === 0) return out
-  const { stdout } = await runRaw(et, ['-f', '-n', '-p', READ_FORMAT, ...files])
+  const { stdout } = await runRaw(et, [...READ_ARGS, ...files])
   for (const line of stdout.split(/\r?\n/)) {
     const [name, lat, lon, alt, ref] = line.split('\t')
     if (!name || lat === undefined) continue

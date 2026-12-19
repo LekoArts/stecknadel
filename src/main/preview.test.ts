@@ -129,6 +129,48 @@ describe('ExifTool preview against stubs', () => {
     expect(survivorSawItsFiles).toBe(true)
   })
 
+  it('reads back the exact strings the -f -p format prints', async () => {
+    const stubs: string[] = []
+    for (const [n, gps] of [
+      { GPSLatitude: -33.123456789, GPSLongitude: 151.2, GPSAltitude: 10.5, GPSAltitudeRef: 1 },
+      { GPSLatitude: 46.5, GPSLongitude: -7.25, GPSAltitude: 432.1, GPSAltitudeRef: 0 },
+      { GPSLatitude: 0.000001, GPSLongitude: 179.9999999 },
+      {},
+    ].entries()) {
+      const file = join(dir, `read-${n}.xmp`)
+      await writeFile(file, STUB_XMP)
+      if (Object.keys(gps).length > 0)
+        await runRaw(et, [
+          '-overwrite_original',
+          '-n',
+          ...Object.entries(gps).map(([k, v]) => `-XMP-exif:${k}=${v}`),
+          file,
+        ])
+      stubs.push(file)
+    }
+    const { stdout } = await runRaw(et, [
+      '-f',
+      '-n',
+      '-p',
+      '$filename\t$XMP-exif:GPSLatitude\t$XMP-exif:GPSLongitude\t$XMP-exif:GPSAltitude\t$XMP-exif:GPSAltitudeRef',
+      ...stubs,
+    ])
+    const expected = new Map(
+      stdout
+        .trim()
+        .split('\n')
+        .map((line) => {
+          const [name, lat, lon, alt, ref] = line.split('\t')
+          if (lat === '-') return [name, null]
+          return [name, { lat, lon, alt: alt === '-' ? null : ref === '1' ? `-${alt}` : alt }]
+        }),
+    )
+    const positions = await readStubPositions(et, stubs)
+    expect(positions).toEqual(expected)
+    expect(positions.get('read-0.xmp')?.alt).toBe('-10.5')
+    expect(positions.get('read-3.xmp')).toBeNull()
+  })
+
   it('leaves unmatched stubs without GPS', async () => {
     const result = await geotagStubs(
       et,
