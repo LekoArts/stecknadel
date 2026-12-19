@@ -154,7 +154,7 @@ describe('embeddedJpeg', () => {
     await rm(own, { recursive: true, force: true })
   })
 
-  it('extracts tag by tag when the combined command fails, or the name cannot be an argument', async () => {
+  it('extracts tag by tag when the combined command fails', async () => {
     const raf = join(fixtures, 'cache/Fujifilm-X-T4.RAF')
     const enqueue = vi.spyOn(et, 'enqueueTask').mockRejectedValueOnce(new Error('timed out'))
     try {
@@ -162,12 +162,18 @@ describe('embeddedJpeg', () => {
     } finally {
       enqueue.mockRestore()
     }
-    const own = await mkdtemp(join(tmpdir(), 'steck-thumbs-'))
-    const newline = join(own, 'new\nline.jpg')
-    await copyFile(join(fixtures, 'generated/smoke.jpg'), newline)
-    expect(await embeddedJpeg(et, newline)).toBeNull()
-    await rm(own, { recursive: true, force: true })
   })
+
+  it.skipIf(process.platform === 'win32')(
+    'falls back for a name ExifTool cannot take as an argument',
+    async () => {
+      const own = await mkdtemp(join(tmpdir(), 'steck-thumbs-'))
+      const newline = join(own, 'new\nline.jpg')
+      await copyFile(join(fixtures, 'generated/smoke.jpg'), newline)
+      expect(await embeddedJpeg(et, newline)).toBeNull()
+      await rm(own, { recursive: true, force: true })
+    },
+  )
 })
 
 describe('rotationFor', () => {

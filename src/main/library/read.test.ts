@@ -140,29 +140,34 @@ describe('batched reads', () => {
     expect(await readAllSidecars(et, files)).toEqual(alone)
   })
 
-  it('give names ExifTool cannot take as arguments, or with backslashes, their own results', async () => {
-    const own = await mkdtemp(join(tmpdir(), 'steck-read-'))
-    await mkdir(join(own, 'a'))
-    const newline = join(own, 'new\nline.jpg')
-    const slash = join(own, 'a', 'b.jpg')
-    const backslash = join(own, 'a\\b.jpg')
-    await copyFile(join(fixtures, 'generated/smoke.jpg'), newline)
-    for (const [file, when] of [
-      [slash, '2026:06:02 09:00:00'],
-      [backslash, '2026:06:03 10:00:00'],
-    ]) {
-      await copyFile(join(fixtures, 'generated/smoke.jpg'), file)
-      await runRaw(et, ['-overwrite_original', `-DateTimeOriginal=${when}`, file])
-    }
-    const files = [newline, slash, backslash, join(fixtures, 'generated/smoke.jpg')]
-    const alone = await Promise.all(files.map((f) => readPhotoTags(et, f)))
-    expect(alone.slice(1, 3).map((t) => t.captureTime)).toEqual([
-      '2026:06:02 09:00:00',
-      '2026:06:03 10:00:00',
-    ])
-    expect(await readAll(et, files)).toEqual(alone)
-    await rm(own, { recursive: true, force: true })
-  })
+  // Windows names can't hold a newline, and there a backslash is the separator.
+  it.skipIf(process.platform === 'win32')(
+    'give names ExifTool cannot take as arguments, or with backslashes, their own results',
+    async () => {
+      const own = await mkdtemp(join(tmpdir(), 'steck-read-'))
+      await mkdir(join(own, 'a'))
+      const newline = join(own, 'new\nline.jpg')
+      const slash = join(own, 'a', 'b.jpg')
+      const backslash = join(own, 'a\\b.jpg')
+      await copyFile(join(fixtures, 'generated/smoke.jpg'), newline)
+      for (const [file, when] of [
+        [slash, '2026:06:02 09:00:00'],
+        [backslash, '2026:06:03 10:00:00'],
+      ]) {
+        await copyFile(join(fixtures, 'generated/smoke.jpg'), file)
+        await runRaw(et, ['-overwrite_original', `-DateTimeOriginal=${when}`, file])
+      }
+      // Two per batch: the look-alike paths share one, the newline leads the other.
+      const files = [slash, backslash, newline, join(fixtures, 'generated/smoke.jpg')]
+      const alone = await Promise.all(files.map((f) => readPhotoTags(et, f)))
+      expect(alone.slice(0, 2).map((t) => t.captureTime)).toEqual([
+        '2026:06:02 09:00:00',
+        '2026:06:03 10:00:00',
+      ])
+      expect(await readAll(et, files)).toEqual(alone)
+      await rm(own, { recursive: true, force: true })
+    },
+  )
 
   it('report progress once per file across many batches', async () => {
     const own = await mkdtemp(join(tmpdir(), 'steck-read-'))
