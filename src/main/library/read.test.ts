@@ -1,8 +1,9 @@
-import { copyFile, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { copyFile, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { ExifTool } from 'exiftool-vendored'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
+import { runRaw } from '../exiftool-raw'
 import { readAll, readAllSidecars, readPhotoTags, readSidecarTags } from './read'
 
 const fixtures = join(__dirname, '../../../test/fixtures')
@@ -137,5 +138,44 @@ describe('batched reads', () => {
     expect(alone[0]?.gps).toEqual({ latitude: -33.5, longitude: 151.2, altitude: -10 })
     expect(alone[2]).toBeNull()
     expect(await readAllSidecars(et, files)).toEqual(alone)
+  })
+
+  it('give names ExifTool cannot take as arguments, or with backslashes, their own results', async () => {
+    const own = await mkdtemp(join(tmpdir(), 'steck-read-'))
+    await mkdir(join(own, 'a'))
+    const newline = join(own, 'new\nline.jpg')
+    const slash = join(own, 'a', 'b.jpg')
+    const backslash = join(own, 'a\\b.jpg')
+    await copyFile(join(fixtures, 'generated/smoke.jpg'), newline)
+    for (const [file, when] of [
+      [slash, '2026:06:02 09:00:00'],
+      [backslash, '2026:06:03 10:00:00'],
+    ]) {
+      await copyFile(join(fixtures, 'generated/smoke.jpg'), file)
+      await runRaw(et, ['-overwrite_original', `-DateTimeOriginal=${when}`, file])
+    }
+    const files = [newline, slash, backslash, join(fixtures, 'generated/smoke.jpg')]
+    const alone = await Promise.all(files.map((f) => readPhotoTags(et, f)))
+    expect(alone.slice(1, 3).map((t) => t.captureTime)).toEqual([
+      '2026:06:02 09:00:00',
+      '2026:06:03 10:00:00',
+    ])
+    expect(await readAll(et, files)).toEqual(alone)
+    await rm(own, { recursive: true, force: true })
+  })
+
+  it('report progress once per file across many batches', async () => {
+    const own = await mkdtemp(join(tmpdir(), 'steck-read-'))
+    const files = Array.from({ length: 130 }, (_, i) => join(own, `IMG_${i}.jpg`))
+    await Promise.all(files.map((f) => copyFile(join(fixtures, 'generated/smoke.jpg'), f)))
+    const seen: number[] = []
+    const all = await readAll(et, files, (done, total) => {
+      expect(total).toBe(130)
+      seen.push(done)
+    })
+    expect(all).toHaveLength(130)
+    expect(all.every((t) => t.captureTime === '2026:06:01 08:30:00')).toBe(true)
+    expect(seen).toEqual(files.map((_, i) => i + 1))
+    await rm(own, { recursive: true, force: true })
   })
 })

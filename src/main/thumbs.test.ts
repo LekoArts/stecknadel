@@ -2,7 +2,7 @@ import { copyFile, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { ExifTool } from 'exiftool-vendored'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { runRaw } from './exiftool-raw'
 import { embeddedJpeg, type ImageOps, jpegSize, rotationFor, ThumbnailCache } from './thumbs'
 
@@ -151,6 +151,21 @@ describe('embeddedJpeg', () => {
     expect(jpegSize((await embeddedJpeg(et, withThumb)) as Buffer)?.width).toBe(160)
     for (const file of files)
       expect(await embeddedJpeg(et, file), file).toEqual(await onePerTag(file))
+    await rm(own, { recursive: true, force: true })
+  })
+
+  it('extracts tag by tag when the combined command fails, or the name cannot be an argument', async () => {
+    const raf = join(fixtures, 'cache/Fujifilm-X-T4.RAF')
+    const enqueue = vi.spyOn(et, 'enqueueTask').mockRejectedValueOnce(new Error('timed out'))
+    try {
+      expect(await embeddedJpeg(et, raf)).toEqual(await onePerTag(raf))
+    } finally {
+      enqueue.mockRestore()
+    }
+    const own = await mkdtemp(join(tmpdir(), 'steck-thumbs-'))
+    const newline = join(own, 'new\nline.jpg')
+    await copyFile(join(fixtures, 'generated/smoke.jpg'), newline)
+    expect(await embeddedJpeg(et, newline)).toBeNull()
     await rm(own, { recursive: true, force: true })
   })
 })

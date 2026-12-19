@@ -84,6 +84,9 @@ class ReadManyTask extends ExifToolTask<Record<string, unknown>[] | null> {
   }
 }
 
+/** ExifTool prints paths with forward slashes on Windows; elsewhere a backslash is part of a name. */
+const pathKey = (path: string): string => (process.platform === 'win32' ? normPath(path) : path)
+
 const NOT_CLEAN = ['Error', 'Warning', 'ExifTool:Error', 'ExifTool:Warning']
 
 /**
@@ -102,9 +105,9 @@ async function readRawMany(
     ignoreMinorErrors: et.options.ignoreMinorErrors,
     useMWG: et.options.useMWG,
   }
-  // The last argument is the file.
-  const args = ReadRawTask.for(files[0], opts).args.slice(0, -1)
   try {
+    // The last argument is the file. Throws for a path ExifTool can't take as an argument.
+    const args = ReadRawTask.for(files[0], opts).args.slice(0, -1)
     const entries = await et.enqueueTask(
       () => new ReadManyTask([...args, ...files.map((f) => resolve(f))], opts),
       false,
@@ -112,7 +115,7 @@ async function readRawMany(
     for (const entry of entries ?? []) {
       const { tags } = unwrapInvalidUtf8Tags(entry)
       if (typeof tags.SourceFile !== 'string' || NOT_CLEAN.some((k) => k in tags)) continue
-      out.set(normPath(tags.SourceFile), tags)
+      out.set(pathKey(tags.SourceFile), tags)
     }
   } catch {
     // Every file of the batch is read alone.
@@ -143,7 +146,7 @@ async function readEach<T>(
       const raws = await readRawMany(et, chunk, readArgs)
       return Promise.all(
         chunk.map(async (file) => {
-          const raw = raws.get(normPath(resolve(file)))
+          const raw = raws.get(pathKey(resolve(file)))
           const result = raw ? ofRaw(raw) : await readOne(file)
           onEach?.()
           return result

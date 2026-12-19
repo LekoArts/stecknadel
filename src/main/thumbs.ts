@@ -64,8 +64,7 @@ class BinaryTagsTask extends ExifToolTask<Record<string, unknown> | null> {
   }
 }
 
-function decodeTag(obj: Record<string, unknown> | null, tag: string): Buffer | null {
-  if (!obj) return null
+function decodeTag(obj: Record<string, unknown>, tag: string): Buffer | null {
   const key = tag in obj ? tag : Object.keys(obj).find((k) => k.toLowerCase() === tag.toLowerCase())
   const value = key === undefined ? undefined : obj[key]
   return typeof value === 'string' && value.startsWith('base64:')
@@ -74,21 +73,26 @@ function decodeTag(obj: Record<string, unknown> | null, tag: string): Buffer | n
 }
 
 /**
- * The embedded JPEGs of `tags`, in one ExifTool command (each costs a fixed ~2.5 ms in
- * exiftool-vendored); null for a tag the file doesn't have or ExifTool couldn't extract.
+ * ThumbnailImage and PreviewImage in one ExifTool command (each costs a fixed ~2.5 ms in
+ * exiftool-vendored); null when the command or its output failed.
  */
-async function extractTags(
+async function thumbnailAndPreview(
   et: ExifTool,
-  tags: readonly string[],
   file: string,
-): Promise<(Buffer | null)[]> {
-  const opts = { ignoreMinorErrors: et.options.ignoreMinorErrors, useMWG: et.options.useMWG }
-  const args = BinaryToBufferTask.for(tags[0], file, opts).args
-  // `-<tag>` sits right before the file, the last argument.
-  args.splice(-1, 0, ...tags.slice(1).map((t) => `-${t}`))
-  const obj = await et.enqueueTask(() => new BinaryTagsTask(args, opts)).catch(() => null)
-  return tags.map((t) => decodeTag(obj, t))
+): Promise<Record<string, unknown> | null> {
+  try {
+    const opts = { ignoreMinorErrors: et.options.ignoreMinorErrors, useMWG: et.options.useMWG }
+    const args = BinaryToBufferTask.for('ThumbnailImage', file, opts).args
+    // `-<tag>` sits right before the file, the last argument.
+    args.splice(-1, 0, '-PreviewImage')
+    return await et.enqueueTask(() => new BinaryTagsTask(args, opts))
+  } catch {
+    return null
+  }
 }
+
+const extractOne = (et: ExifTool, tag: string, file: string): Promise<Buffer | null> =>
+  et.extractBinaryTagToBuffer(tag, file).catch(() => null)
 
 /**
  * First usable embedded JPEG: ThumbnailImage → PreviewImage → JpgFromRaw. Tiny embedded thumbnails
@@ -98,11 +102,12 @@ async function extractTags(
  */
 export async function embeddedJpeg(et: ExifTool, file: string): Promise<Buffer | null> {
   let small: Buffer | null = null
-  const [thumbnail, preview] = await extractTags(et, ['ThumbnailImage', 'PreviewImage'], file)
+  const both = await thumbnailAndPreview(et, file)
+  // Without the combined answer, each tag is extracted on its own.
   const candidates = [
-    () => thumbnail,
-    () => preview,
-    async () => (await extractTags(et, ['JpgFromRaw'], file))[0],
+    async () => (both ? decodeTag(both, 'ThumbnailImage') : extractOne(et, 'ThumbnailImage', file)),
+    async () => (both ? decodeTag(both, 'PreviewImage') : extractOne(et, 'PreviewImage', file)),
+    () => extractOne(et, 'JpgFromRaw', file),
   ]
   for (const candidate of candidates) {
     const buf = await candidate()
