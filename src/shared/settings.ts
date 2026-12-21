@@ -64,9 +64,7 @@ export const DEFAULT_WRITING: WritingSettings = {
 
 /** The map source as the renderer sees it: a PMTiles file by name only. */
 export type MapSourceView =
-  | { kind: 'openfreemap' }
-  | { kind: 'style'; url: string }
-  | { kind: 'pmtiles'; name: string }
+  { kind: 'openfreemap' } | { kind: 'style'; url: string } | { kind: 'pmtiles'; name: string }
 
 export interface SettingsView {
   matching: MatchingSettings

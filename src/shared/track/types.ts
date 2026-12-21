@@ -7,8 +7,7 @@ export interface TrackPoint {
 }
 
 export type TrackSource =
-  | { kind: 'gpx'; fileName: string }
-  | { kind: 'dawarich'; start: string; end: string }
+  { kind: 'gpx'; fileName: string } | { kind: 'dawarich'; start: string; end: string }
 
 export interface DroppedCounts {
   /** Non-finite coordinates, |lat| > 90 or |lon| > 180. */
